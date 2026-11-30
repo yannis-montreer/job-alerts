@@ -620,6 +620,22 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
     <div class="msg" id="serveMsg"></div>
   </div>
   <div class="card">
+    <h3>Down alert</h3>
+    <p class="hint">Every 5 minutes this computer tells an outside monitor it is up. If it stops (power cut, frozen, no internet, Windows waiting for a login), the monitor alerts you on Telegram, and again when it is back. Free with Healthchecks.io:</p>
+    <ol class="steps">
+      <li>Create an account on <a href="https://healthchecks.io" target="_blank" rel="noopener">healthchecks.io</a>, then <b>Add Check</b>: period 5 minutes, grace 10 minutes.</li>
+      <li>In <b>Integrations</b>, add Telegram and start their bot, and turn it on for this check.</li>
+      <li>Copy the check's ping address (<code>https://hc-ping.com/…</code>), paste it below and click <b>Save and test</b>. Keep it private.</li>
+    </ol>
+    <label for="hbUrl">Ping address <span class="hint" id="hbState"></span></label>
+    <input type="password" id="hbUrl" autocomplete="off" placeholder="leave empty to keep the current value">
+    <div class="row">
+      <button class="primary" onclick="saveHeartbeat()">Save and test</button>
+      <button onclick="clearHeartbeat()">Turn off</button>
+    </div>
+    <div class="msg" id="hbMsg"></div>
+  </div>
+  <div class="card">
     <h3>4. On the phone</h3>
     <ol class="steps">
       <li>Open the Tailscale app on the phone and check it is connected.</li>
@@ -743,7 +759,7 @@ function show() {
   if (id === "history") loadHistory();
   if (id === "prefs") loadPrefs();
   if (id === "run") pollRun();
-  if (id === "phone") loadRemote();
+  if (id === "phone") { loadRemote(); loadHeartbeat(); }
   if (id === "users") loadUsers();
   if (id === "account") $("meName").textContent = ME.username || "";
   if (window.innerWidth < 760) window.scrollTo(0, 0);
@@ -1259,6 +1275,25 @@ async function loadRemote() {
     li(r.service ? "ok" : "bad", tr("Always-on dashboard"), r.service ? tr("Running on port {port}", { port: r.port }) : tr("Not running")) +
     li(r.host ? "ok" : "bad", tr("Tailscale address"), r.host ? esc(r.host) : tr("Not set")) +
     li(r.password_set ? "ok" : "bad", tr("Password"), r.password_set ? tr("Set") : tr("Not set"));
+}
+async function loadHeartbeat() {
+  try { const r = await api("/api/heartbeat"); $("hbState").textContent = r.set ? tr("(saved)") : tr("(not set)"); }
+  catch (e) { $("hbState").textContent = ""; }
+}
+async function saveHeartbeat() {
+  const btn = event.target;
+  await busy(btn, async () => {
+    try {
+      await api("/api/heartbeat", { url: $("hbUrl").value.trim() });
+      $("hbUrl").value = ""; loadHeartbeat();
+      msg("hbMsg", "ok", tr("Saved: the monitor received a first ping. It now gets one every 5 minutes."));
+    } catch (e) { msg("hbMsg", "bad", e.message); loadHeartbeat(); }
+  });
+}
+async function clearHeartbeat() {
+  if (!confirm(tr("Turn off the down alert? Also pause or delete the check on healthchecks.io, or it will report this computer as down."))) return;
+  try { await api("/api/heartbeat", { clear: true }); loadHeartbeat(); msg("hbMsg", "ok", tr("Turned off.")); }
+  catch (e) { msg("hbMsg", "bad", e.message); }
 }
 async function saveRemote() {
   const btn = event.target;

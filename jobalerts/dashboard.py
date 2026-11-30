@@ -1213,6 +1213,32 @@ def _for_viewer(state: dict) -> dict:
     return state
 
 
+@app.get("/api/heartbeat")
+def heartbeat_state():
+    from . import heartbeat
+    return jsonify(ok=True, set=bool(heartbeat.url()))
+
+
+@app.post("/api/heartbeat")
+def heartbeat_save():
+    """The outside monitor's ping address (secret, like a token): saved, then pinged once."""
+    from . import heartbeat
+    body = request.get_json(force=True) or {}
+    if body.get("clear"):
+        write_env({heartbeat.KEY: ""})
+        return jsonify(ok=True, set=False)
+    u = str(body.get("url", "")).strip()
+    if u:
+        if not heartbeat.valid(u):
+            raise UserError("The ping address looks wrong (e.g. https://hc-ping.com/…)")
+        write_env({heartbeat.KEY: u})
+    if not heartbeat.url():
+        raise UserError("Paste the ping address first")
+    if not heartbeat.ping():
+        raise UserError("Saved, but the monitor did not answer: check the address")
+    return jsonify(ok=True, set=True)
+
+
 @app.post("/api/claude/token")
 def claude_token():
     """Opens a window running `claude setup-token`: a browser login, then a yearly token to copy."""

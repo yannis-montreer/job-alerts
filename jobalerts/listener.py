@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import claude_auth, db, kit, profiles, telegram
+from . import claude_auth, db, heartbeat, kit, profiles, telegram
 
 log = logging.getLogger(__name__)
 WAIT_S = 50              # long-polling wait per request
@@ -46,6 +46,7 @@ class Listener:
     def start(self):
         threading.Thread(target=self._supervise, name="telegram-bots", daemon=True).start()
         threading.Thread(target=self._kit_loop, name="application-kits", daemon=True).start()
+        threading.Thread(target=heartbeat.loop, args=(self.stop,), name="heartbeat", daemon=True).start()
         self.kits_due.set()  # kits left over from before
 
     def _supervise(self):

@@ -166,6 +166,12 @@ unexpected, e.g. a power cut), then either "back up" as soon as the dashboard an
 need a login; automatic Windows login avoids the wait). `-Test` sends the notices right away;
 the log is `logs/boot.log`.
 
+**Down alert.** The always-on dashboard pings an outside monitor (`HEARTBEAT_URL`, e.g. a free
+Healthchecks.io check with period 5 min and grace 10 min) every 5 minutes; when the pings stop
+(power cut, frozen computer, no internet, Windows waiting for a login), the monitor alerts you
+(Telegram through its own bot, or email), and again when they resume. Set it on the Phone access
+page (**Save and test**). Only an empty request is sent.
+
 **Users.** From the phone, the dashboard password belongs to the **admin** (username `admin`);
 on the computer itself the dashboard is always the admin's. The **Users** page creates accounts
 (username and a starting password of 12+ characters, kept in `users.json`, git-ignored) and gives
