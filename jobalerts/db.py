@@ -1,7 +1,14 @@
+import logging
+import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .config import DB_PATH
+
+log = logging.getLogger(__name__)
+
+# The same job posted on several sites (often NAV and Finn): same title and employer, another source.
+DUPLICATE_DAYS = 60
 
 # ads: one row per job ad, shared by every profile (what the ad says).
 # matches: one row per (profile, ad): the sorting result and when it was sent, for that profile.
@@ -133,6 +140,13 @@ def connect() -> sqlite3.Connection:
     _migrate_connection(con)
     con.executescript(DECISIONS)
     cols = _columns(con, "kits")
+    if "dup_key" not in _columns(con, "ads"):
+        con.execute("ALTER TABLE ads ADD COLUMN dup_key TEXT")
+        con.executemany("UPDATE ads SET dup_key=? WHERE uuid=?",
+                        [(dup_key(r["title"], r["employer"]), r["uuid"])
+                         for r in con.execute("SELECT uuid, title, employer FROM ads").fetchall()])
+        con.commit()
+    con.execute("CREATE INDEX IF NOT EXISTS ads_dup_key ON ads(dup_key)")
     for col, decl in (("docs_attempts", "INTEGER NOT NULL DEFAULT 0"), ("docs_at", "TEXT"), ("docs_error", "TEXT")):
         if col not in cols:
             con.execute(f"ALTER TABLE kits ADD COLUMN {col} {decl}")
@@ -161,6 +175,27 @@ def set_meta(con, key, value):
     con.commit()
 
 
+def dup_key(title, employer) -> str | None:
+    """Title + employer, lower case, punctuation and spaces ignored. None if either is missing."""
+    norm = lambda x: re.sub(r"[\W_]+", " ", (x or "").lower()).strip()
+    t, e = norm(title), norm(employer)
+    return f"{t}|{e}" if t and e else None
+
+
+def duplicate_of(con, profile_id: str, uuid: str) -> str | None:
+    """The same job, from another source, already handed to this profile (recently): its uuid."""
+    ad = con.execute("SELECT dup_key, source FROM ads WHERE uuid=?", (uuid,)).fetchone()
+    if not ad or not ad["dup_key"]:
+        return None
+    since = (datetime.now(timezone.utc) - timedelta(days=DUPLICATE_DAYS)).isoformat(timespec="seconds")
+    row = con.execute(
+        "SELECT a.uuid FROM matches m JOIN ads a ON a.uuid = m.uuid WHERE m.profile_id=? AND a.dup_key=? "
+        "AND a.source<>? AND a.uuid<>? AND a.first_seen>=? ORDER BY a.first_seen LIMIT 1",
+        (profile_id, ad["dup_key"], ad["source"], uuid, since),
+    ).fetchone()
+    return row["uuid"] if row else None
+
+
 def is_seen(con, uuid: str) -> bool:
     return con.execute("SELECT 1 FROM ads WHERE uuid=?", (uuid,)).fetchone() is not None
 
@@ -169,17 +204,24 @@ def insert_ad(con, ad: dict) -> bool:
     """Insert the ad if unknown. Return True if it is new."""
     cur = con.execute(
         "INSERT OR IGNORE INTO ads(uuid, first_seen, date_modified, title, employer, "
-        "municipal, url, application_url, description, source) "
+        "municipal, url, application_url, description, source, dup_key) "
         "VALUES(:uuid, :first_seen, :date_modified, :title, :employer, :municipal, "
-        ":url, :application_url, :description, :source)",
-        {**ad, "first_seen": now_iso()},
+        ":url, :application_url, :description, :source, :dup_key)",
+        {**ad, "first_seen": now_iso(), "dup_key": dup_key(ad.get("title"), ad.get("employer"))},
     )
     con.commit()
     return cur.rowcount == 1
 
 
 def add_match(con, profile_id: str, uuid: str) -> bool:
-    """The ad is a candidate for this profile (to be sorted for it). True if new."""
+    """The ad is a candidate for this profile (to be sorted for it). True if new.
+    Not added when the profile already got the same job from another source."""
+    if con.execute("SELECT 1 FROM matches WHERE profile_id=? AND uuid=?", (profile_id, uuid)).fetchone():
+        return False
+    first = duplicate_of(con, profile_id, uuid)
+    if first:
+        log.info("Profile %s: %s skipped, same job as %s", profile_id, uuid, first)
+        return False
     cur = con.execute("INSERT OR IGNORE INTO matches(profile_id, uuid) VALUES(?, ?)", (profile_id, uuid))
     con.commit()
     return cur.rowcount == 1

@@ -138,3 +138,42 @@ def test_compute_since_window(con):
     assert timedelta(hours=48.9) < now - nav.compute_since(con) < timedelta(hours=49.1)
     db.set_meta(con, "nav_last_success", (now - timedelta(days=30)).isoformat())
     assert now - nav.compute_since(con) < timedelta(days=7, minutes=1)
+
+
+# --- The same job on several sites --------------------------------------------------------------
+
+from conftest import add_ad  # noqa: E402
+
+def test_dup_key_ignores_case_punctuation_and_spaces():
+    assert db.dup_key("Account  Executive!", "Acme AS") == db.dup_key("account executive", "ACME, AS")
+    assert db.dup_key("Account Executive", "") is None
+
+
+def test_same_job_from_another_source_is_handed_once(con):
+    add_ad(con, "nav-1", title="Selger", employer="Acme AS", source="nav")
+    add_ad(con, "finn:1", title="SELGER", employer="Acme as", source="finn")
+    got = [r["uuid"] for r in con.execute("SELECT uuid FROM matches WHERE profile_id='p1'")]
+    assert got == ["nav-1"]
+    assert db.duplicate_of(con, "p1", "finn:1") == "nav-1"
+
+
+def test_duplicate_is_per_profile_and_cross_source_only(con):
+    add_ad(con, "nav-1", title="Selger", employer="Acme AS", source="nav")
+    add_ad(con, "nav-2", title="Selger", employer="Acme AS", source="nav")  # two posts on NAV: two jobs
+    add_ad(con, "finn:1", profile="p2", title="Selger", employer="Acme AS", source="finn")  # other profile
+    rows = {(r["profile_id"], r["uuid"]) for r in con.execute("SELECT profile_id, uuid FROM matches")}
+    assert rows == {("p1", "nav-1"), ("p1", "nav-2"), ("p2", "finn:1")}
+
+
+def test_old_duplicate_is_handed_again(con):
+    add_ad(con, "nav-1", title="Selger", employer="Acme AS", source="nav")
+    con.execute("UPDATE ads SET first_seen='2020-01-01T00:00:00+00:00' WHERE uuid='nav-1'")
+    add_ad(con, "finn:1", title="Selger", employer="Acme AS", source="finn")
+    assert db.duplicate_of(con, "p1", "finn:1") is None
+
+
+def test_existing_match_is_kept_when_seen_again(con):
+    add_ad(con, "finn:1", title="Selger", employer="Acme AS", source="finn")
+    add_ad(con, "nav-1", title="Selger", employer="Acme AS", source="nav")
+    assert db.add_match(con, "p1", "finn:1") is False  # already there: not removed, not doubled
+    assert [r["uuid"] for r in con.execute("SELECT uuid FROM matches")] == ["finn:1"]

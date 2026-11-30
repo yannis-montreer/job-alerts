@@ -7,6 +7,8 @@ own profile with Claude or Gemini, and sends the relevant ones to you on Telegra
 - **Sources:** the public NAV / Arbeidsplassen feed (full ad text), and optionally Finn.no and
   LinkedIn through your own alert emails (title, employer and location only; for Finn, the
   full ad if Finn gave you written permission, see below). Each source can be switched off.
+- **Same job on several sites:** when a job comes in from NAV and Finn (or LinkedIn) with the same
+  title and employer within 60 days, each profile gets it once: the first one seen is kept.
 - **Preferences:** target roles ("main" or "also OK") and things to always reject, edited in
   the dashboard, on top of a free-text profile.
 - **Sorting:** one AI call per run, no keyword filter: the AI reads each ad and your profile.
