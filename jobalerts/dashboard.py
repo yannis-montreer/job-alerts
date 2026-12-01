@@ -38,6 +38,7 @@ import webbrowser
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import requests
 from dotenv import dotenv_values, load_dotenv
 from flask import Flask, abort, g, jsonify, redirect, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -537,7 +538,7 @@ def get_settings():
         env_exists=ENV_PATH.exists(),
         profile=p.id,
         profiles=[dict(id=x.id, name=x.name or x.id, issue=profile_issue(x)) for x in profiles.all_profiles()],
-        bots=[b.public() for b in profiles.all_bots()],
+        bots=[dict(b.public(), handle=bot_handle(b)) for b in profiles.all_bots()],
     )
 
 
@@ -815,16 +816,20 @@ def telegram_detect():
     reload_settings()
     if is_user() and not _my_bot():
         raise UserError("Add your bot first (+ New bot)")
-    me = telegram.api("getMe")
+    return jsonify(ok=True, **_detect_chats(None))
+
+
+def _detect_chats(bot) -> dict:
+    """Who wrote to the bot. Without an offset, getUpdates consumes nothing: every click is still read."""
+    me = telegram.api("getMe", bot=bot)
     chats = {}
-    # Without an offset, getUpdates does not consume anything: the run still sees every click.
-    for u in telegram.api("getUpdates", timeout=0, allowed_updates=["message", "callback_query"]):
+    for u in telegram.api("getUpdates", bot=bot, timeout=0, allowed_updates=["message", "callback_query"]):
         m = u.get("message") or {}
         if m.get("chat"):
             chats[m["chat"]["id"]] = dict(id=m["chat"]["id"], type=m["chat"].get("type"),
                                           name=" ".join(filter(None, [m["from"].get("first_name"), m["from"].get("last_name")])),
                                           username=m["from"].get("username"))
-    return jsonify(ok=True, bot=me.get("username"), chats=list(chats.values()))
+    return dict(bot=me.get("username"), chats=list(chats.values()))
 
 
 @app.post("/api/telegram/test")
@@ -1372,6 +1377,152 @@ def change_my_password():
     return jsonify(ok=True)
 
 
+# ---------- Bots, managed one by one (admin) ----------
+# A token is only ever pasted into a new bot, or into "Replace token" of one chosen bot, after the
+# admin has confirmed which Telegram bot (@handle) replaces which.
+
+TOKEN_FORMAT = re.compile(r"\d{5,}:[\w-]{30,}")
+_handles: dict = {}  # token -> Telegram username, so pages don't ask Telegram every time
+
+
+def bot_handle(bot) -> str:
+    tok = bot.token if bot else ""
+    if not tok:
+        return ""
+    if tok not in _handles:
+        try:
+            _handles[tok] = telegram.api("getMe", _timeout=5, bot=bot).get("username") or ""
+        except Exception:
+            return ""  # not cached: asked again next time
+    return _handles[tok]
+
+
+def _token_check(token: str, except_bot: str = "") -> dict:
+    """Ask Telegram which bot this token belongs to; refuse a bot that is already in the list."""
+    token = (token or "").strip()
+    if not TOKEN_FORMAT.fullmatch(token):
+        raise UserError("This does not look like a bot token (BotFather gives e.g. 123456789:AAH…)")
+    number = token.split(":")[0]
+    for b in profiles.all_bots():
+        if b.id != except_bot and b.token and b.token.split(":")[0] == number:
+            raise UserError(f"This Telegram bot is already in the list: {b.name or b.id}")
+    try:
+        r = requests.post(telegram.API.format(token=token, method="getMe"), timeout=10).json()
+    except (requests.RequestException, ValueError):
+        raise UserError("Could not reach Telegram: try again") from None
+    if not r.get("ok"):
+        raise UserError("Telegram refused this token: copy it again from BotFather")
+    return dict(handle=r["result"].get("username") or "")
+
+
+def _admin_bot_by_id(bot_id: str):
+    data = profiles.load()
+    bot = next((b for b in data["bots"] if b.id == bot_id), None)
+    if bot is None:
+        raise UserError("Unknown bot")
+    return data, bot
+
+
+@app.post("/api/bots/check")
+def bots_check():
+    body = request.get_json(force=True) or {}
+    return jsonify(ok=True, **_token_check(str(body.get("token", "")), str(body.get("id", ""))))
+
+
+@app.post("/api/bots/add")
+def bots_add():
+    """A new bot with its token: never touches another bot."""
+    body = request.get_json(force=True) or {}
+    name = str(body.get("name", "")).strip()[:40]
+    if not name:
+        raise UserError("Give the bot a name (for you, e.g. Anna's alerts)")
+    token = str(body.get("token", "")).strip()
+    found = _token_check(token)
+    data = profiles.load()
+    bot = profiles.Bot(id=profiles.next_id("b", data["bots"]), name=name)
+    bot.token_env = f"BOT_{bot.id.upper()}_TOKEN"
+    data["bots"].append(bot)
+    write_env({bot.token_env: token})
+    profiles.save(data)
+    _handles[token] = found["handle"]
+    return jsonify(ok=True, id=bot.id, handle=found["handle"])
+
+
+@app.post("/api/bots/update")
+def bots_update():
+    """Rename a bot, link its chat, or replace its token (the page asks for confirmation first)."""
+    body = request.get_json(force=True) or {}
+    data, bot = _admin_bot_by_id(str(body.get("id", "")))
+    if "name" in body:
+        name = str(body["name"]).strip()[:40]
+        if not name:
+            raise UserError("Give the bot a name (for you, e.g. Anna's alerts)")
+        bot.name = name
+    if "chat_id" in body:
+        chat = str(body["chat_id"]).strip()
+        if chat and not re.fullmatch(r"-?\d+", chat):
+            raise UserError("The chat id is a number (use 'Detect')")
+        bot.chat_id = chat
+    token = str(body.get("token", "")).strip()
+    if token:
+        _token_check(token, except_bot=bot.id)
+        write_env({bot.token_env: token})
+    profiles.save(data)
+    return jsonify(ok=True)
+
+
+@app.post("/api/bots/assign")
+def bots_assign():
+    """Which profiles this bot sends to (a profile has one bot: ticking it here moves it)."""
+    body = request.get_json(force=True) or {}
+    data, bot = _admin_bot_by_id(str(body.get("id", "")))
+    wanted = {str(x) for x in body.get("profiles") or []}
+    if wanted - {p.id for p in data["profiles"]}:
+        raise UserError("Unknown profile")
+    if not bot.admin_owned:  # a user's bot only sends that user's alerts
+        owner = users.get(bot.owner)
+        if wanted - set(owner.profile_ids() if owner else []):
+            raise UserError("A user's bot can only send that user's alerts")
+    for p in data["profiles"]:
+        if p.id in wanted:
+            p.bot = bot.id
+        elif p.bot == bot.id:
+            p.bot = ""
+    profiles.save(data)
+    return jsonify(ok=True)
+
+
+@app.post("/api/bots/delete")
+def bots_delete():
+    """Remove a bot from the list (its profiles are left without a bot). Telegram keeps the bot itself."""
+    data, bot = _admin_bot_by_id(str((request.get_json(force=True) or {}).get("id", "")))
+    for p in data["profiles"]:
+        if p.bot == bot.id:
+            p.bot = ""
+    data["bots"] = [b for b in data["bots"] if b.id != bot.id]
+    profiles.save(data)
+    if bot.token_env and bot.token_env != "TELEGRAM_BOT_TOKEN":
+        write_env({bot.token_env: ""})
+    return jsonify(ok=True)
+
+
+@app.post("/api/bots/detect")
+def bots_detect():
+    _, bot = _admin_bot_by_id(str((request.get_json(force=True) or {}).get("id", "")))
+    return jsonify(ok=True, **_detect_chats(bot))
+
+
+@app.post("/api/bots/test")
+def bots_test():
+    _, bot = _admin_bot_by_id(str((request.get_json(force=True) or {}).get("id", "")))
+    if not bot.token:
+        raise UserError("This bot has no token")
+    if not str(bot.chat_id).strip():
+        raise UserError("Link the chat first (Detect)")
+    telegram.send_text("✅ Job alerts: test message from the dashboard. Telegram works.", bot=bot)
+    return jsonify(ok=True)
+
+
 @app.get("/api/bots/overview")
 def bots_overview():
     """Every Telegram bot: who owns it, its state, its profiles and the users of those profiles."""
@@ -1384,19 +1535,14 @@ def bots_overview():
         for b in profiles.all_bots():
             used_by = profiles.profiles_of(b)
             ids = {p.id for p in used_by}
-            handle = ""
-            if b.token:
-                try:
-                    handle = telegram.api("getMe", _timeout=5, bot=b).get("username") or ""
-                except Exception:
-                    handle = ""
             rows.append(dict(
-                id=b.id, name=b.name or b.id, handle=handle,
+                id=b.id, name=b.name or b.id, handle=bot_handle(b), chat_id=str(b.chat_id).strip(),
                 owner="admin" if b.admin_owned else names.get(b.owner, b.owner),
                 admin=b.admin_owned, token=bool(b.token), chat=bool(str(b.chat_id).strip()),
                 listening=listener.active(con, b.id), notices=bool(notices and notices.id == b.id),
                 profiles=[dict(id=p.id, name=p.name or p.id) for p in used_by],
                 users=sorted({u.username for u in all_users if ids & set(u.profile_ids())}),
+                owner_profiles=[] if b.admin_owned else (users.get(b.owner).profile_ids() if users.get(b.owner) else []),
             ))
     finally:
         con.close()

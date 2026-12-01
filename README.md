@@ -22,8 +22,8 @@ own profile with Claude or Gemini, and sends the relevant ones to you on Telegra
 One installation can serve several people (or several searches), each with its own **profile**:
 profile text, preferences, area, Telegram settings, Gmail labels for the Finn and LinkedIn alerts,
 and its own **Telegram bot** (two profiles may share a bot). Pick the profile at the top of the
-dashboard's menu; **+ New profile** adds one, and the Output page creates its bot (**+ New bot**,
-then token and chat as in step 4).
+dashboard's menu; **+ New profile** adds one, and the Output page adds its bot (**+ Add a bot**, then
+tick the profile under "Alerts it sends").
 
 - Sources are fetched once a day for everyone; each ad goes to the profiles whose area it is in
   (and, for Finn and LinkedIn, whose Gmail label it came from). An ad that suits two profiles is
@@ -123,7 +123,11 @@ that walks you through every step below, with a test button for each part:
 - **Profile & area:** name, what reaches Telegram, area (municipality checkboxes)
   and your free-text profile.
 - **Sources:** switch NAV, Finn and LinkedIn on or off; Gmail connection; check buttons.
-- **Output (Telegram):** save the bot token from @BotFather, detect your chat id, test message.
+- **Output (Telegram):** which bot sends this profile's ads, and the **Bots** list: one card per bot
+  (name, @handle, owner, alerts it sends, state) with Link chat, Test, Rename, Replace token and
+  Delete. **+ Add a bot** always creates a new bot (name and token from @BotFather), so pasting a token
+  never overwrites another bot; replacing a bot's token asks first ("@old will be replaced by @new").
+  Users see only their own bot and set it up in three steps (token, chat, test).
 - **AI:** choose Claude or Gemini. Claude: install and log in, see when the login expires.
   The browser login lasts only a few weeks; **Create a yearly token** runs `claude setup-token`
   (a token for unattended use, about a year, with your subscription) and the token pasted there

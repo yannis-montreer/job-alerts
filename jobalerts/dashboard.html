@@ -99,6 +99,12 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
 .mustmsg { display: none; }
 .must-change .mustmsg { display: block; }
 .userrow { border-top: 1px solid var(--line); padding: 12px 0; }
+.botcard { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+.botcard h4 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.botcard .facts { font-size: 13px; color: var(--muted); margin: 2px 0; }
+.botcard .row { margin-top: 8px; }
+.botcard .extra:empty { display: none; }
+.botcard .extra { margin-top: 10px; }
 .userrow:first-child { border-top: 0; padding-top: 0; }
 .userrow .who { font-weight: 600; }
 .userrow .muni { margin: 6px 0; }
@@ -305,22 +311,53 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
 <section id="telegram">
   <h2>Output: Telegram</h2>
   <p class="lead">The bot that sends you the ads, with Keep / Reject buttons. Each profile has its own bot (two profiles may share one).</p>
-  <div class="card">
+  <div class="card adminonly">
     <h3>Bot of this profile</h3>
-    <div class="grid2 adminonly">
-      <div><label for="BOT">Bot</label><select id="BOT"></select></div>
-      <div><label for="BOT_NAME">Bot name <span class="hint">for you, e.g. "Anna's alerts"</span></label><input type="text" id="BOT_NAME"></div>
-    </div>
-    <p class="useronly" id="botMine"></p>
-    <div class="row">
-      <button class="primary adminonly" onclick="saveFields(['BOT', 'BOT_NAME'], 'botMsg')">Save</button>
-      <button id="newBotBtn" onclick="newBot()">+ New bot</button>
-    </div>
-    <p class="hint" style="margin-top:12px">The steps below set up the bot chosen here: its token, its chat, a test.</p>
-    <p class="hint useronly">Once its token and chat are saved, only the admin can change or remove the bot.</p>
+    <p class="hint">Which bot sends this profile's ads. To add a bot or change one, use <b>Bots</b> below.</p>
+    <label for="BOT">Bot</label>
+    <select id="BOT"></select>
+    <div class="row"><button class="primary" onclick="saveFields(['BOT'], 'botMsg')">Use this bot</button></div>
     <div class="msg" id="botMsg"></div>
   </div>
-  <div class="card" id="tgCard1">
+  <div class="card adminonly">
+    <h3>Bots</h3>
+    <p class="hint">Every Telegram bot, whose it is and which alerts it sends. "Admin" bots are yours; a user's bot is one they added to their own alert. Login notices go to the first admin bot that is set up.</p>
+    <div class="row" style="margin-top:0;margin-bottom:12px"><button class="primary" onclick="openAddBot()">+ Add a bot</button></div>
+    <div id="addBot" class="botcard" hidden>
+      <h4>New bot</h4>
+      <div id="addStep1">
+        <ol class="steps">
+          <li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> and send <code>/newbot</code> (or <code>/mybots</code> for a bot you already have, then <b>API Token</b>).</li>
+          <li>Copy the token and paste it below. Keep it private.</li>
+        </ol>
+        <div class="grid2">
+          <div><label for="addName">Name <span class="hint">for you, e.g. "Anna's alerts"</span></label><input type="text" id="addName"></div>
+          <div><label for="addToken">Bot token</label><input type="password" id="addToken" autocomplete="off"></div>
+        </div>
+        <div class="row"><button class="primary" onclick="addBot()">Add</button><button onclick="closeAddBot()">Cancel</button></div>
+      </div>
+      <div id="addStep2" hidden>
+        <p><b class="notr" id="addHandle"></b> <span>was added. Now:</span></p>
+        <ol class="steps">
+          <li>Open the bot in Telegram<span id="addLink" class="notr"></span> from the phone that should get the ads, and send it any message.</li>
+          <li>Click <b>Detect</b>, then <b>Use this chat</b>.</li>
+          <li>Send a test, tick the alerts it should send, then <b>Done</b>.</li>
+        </ol>
+        <div id="addBotCard"></div>
+        <div class="row"><button class="primary" onclick="closeAddBot()">Done</button></div>
+      </div>
+      <div class="msg" id="addMsg"></div>
+    </div>
+    <div id="botCards">Loading…</div>
+  </div>
+  <div class="card useronly">
+    <h3>Bot of this profile</h3>
+    <p id="botMine"></p>
+    <div class="row"><button id="newBotBtn" onclick="newBot()">+ New bot</button></div>
+    <p class="hint" style="margin-top:12px">Once its token and chat are saved, only the admin can change or remove the bot.</p>
+    <div class="msg" id="botMsgUser"></div>
+  </div>
+  <div class="card useronly" id="tgCard1">
     <h3>1. Create your bot</h3>
     <ol class="steps">
       <li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> and send <code>/newbot</code>.</li>
@@ -332,7 +369,7 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
     <div class="row"><button class="primary" onclick="saveFields(['TELEGRAM_BOT_TOKEN'], 'tgMsg1')">Save token</button></div>
     <div class="msg" id="tgMsg1"></div>
   </div>
-  <div class="card" id="tgCard2">
+  <div class="card useronly" id="tgCard2">
     <h3>2. Link your chat</h3>
     <ol class="steps">
       <li>Open your bot in Telegram<span id="botLink"></span> and send it any message (e.g. "hello").</li>
@@ -347,7 +384,7 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
     <div id="chats"></div>
     <div class="msg" id="tgMsg2"></div>
   </div>
-  <div class="card">
+  <div class="card useronly">
     <h3>3. Test</h3>
     <div class="row"><button class="primary" onclick="testTelegram()">Send a test message</button></div>
     <div class="msg" id="tgMsg3"></div>
@@ -556,8 +593,8 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
   </div>
   <div class="card">
     <h3>Telegram bots</h3>
-    <p class="hint">Which bot sends which alerts, and whose it is. "Admin" bots are yours; a user's bot is one they added to their own alert. Login notices go to the first admin bot that is set up.</p>
-    <div id="botOverview">Loading…</div>
+    <p class="hint">Every bot, its owner and its alerts are on the Telegram page.</p>
+    <div class="row"><button onclick="location.hash = '#telegram'">Open the bots</button></div>
   </div>
 </section>
 
@@ -761,6 +798,7 @@ function show() {
   if (id === "run") pollRun();
   if (id === "phone") { loadRemote(); loadHeartbeat(); }
   if (id === "users") loadUsers();
+  if (id === "telegram" && !IS_USER) loadBots();
   if (id === "account") $("meName").textContent = ME.username || "";
   if (window.innerWidth < 760) window.scrollTo(0, 0);
 }
@@ -807,7 +845,7 @@ async function loadSettings() {
   }
   $("deleteProfileBtn").disabled = settings.profiles.length < 2;
   $("BOT").innerHTML = `<option value="">${esc(tr("(none)"))}</option>` + settings.bots.map(b =>
-    `<option value="${esc(b.id)}" ${b.id === settings.values.BOT ? "selected" : ""}>${esc(b.name || b.id)}${b.token_set ? "" : " " + esc(tr("(no token)"))}</option>`).join("");
+    `<option value="${esc(b.id)}" ${b.id === settings.values.BOT ? "selected" : ""}>${esc(b.name || b.id)}${b.handle ? " (@" + esc(b.handle) + ")" : ""}${b.token_set ? "" : " " + esc(tr("(no token)"))}</option>`).join("");
   document.querySelectorAll(".ptag").forEach(el => el.remove());
   const pname = settings.profiles.find(x => x.id === PROFILE)?.name || "";
   if (settings.profiles.length > 1) for (const id of ["prefs", "search", "telegram", "history"]) {
@@ -842,8 +880,8 @@ async function deleteProfile() {
 async function newBot() {
   const name = prompt(tr("Name of the new bot (for you, e.g. Anna's alerts):"));
   if (name === null) return;
-  try { await api("/api/bots", { name }); await loadSettings(); msg("botMsg", "ok", tr("New bot added to this profile: now paste its token below (step 1) and link the chat (step 2).")); }
-  catch (e) { msg("botMsg", "bad", e.message); }
+  try { await api("/api/bots", { name }); await loadSettings(); msg("botMsgUser", "ok", tr("New bot added to this profile: now paste its token below (step 1) and link the chat (step 2).")); }
+  catch (e) { msg("botMsgUser", "bad", e.message); }
 }
 function title(s) { return s.toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase()); }
 function toggleGroup(g, on) { document.querySelectorAll(`input[data-group="${g}"]`).forEach(c => c.checked = on); }
@@ -1189,24 +1227,127 @@ function renderUserOverview(s) {
 }
 
 // ---------- users (admin) ----------
-async function loadBotOverview() {
+// ---------- Bots (admin): one card per bot ----------
+let botRows = [];
+const botState = b => !b.token ? ["bad", tr("no token")] : !b.chat ? ["warn", tr("no chat")] : b.listening ? ["ok", tr("listening")] : ["warn", tr("set up, not listening")];
+function botTitle(b) { return `${esc(b.name)}${b.handle ? ` <a class="hint" href="https://t.me/${esc(b.handle)}" target="_blank" rel="noopener">@${esc(b.handle)}</a>` : ""}`; }
+function botCard(b) {
+  const [dot, text] = botState(b);
+  const mine = new Set(b.profiles.map(p => p.id));
+  const choices = (settings.profiles || []).filter(p => b.admin || b.owner_profiles.includes(p.id));
+  return `<div class="botcard" data-bot="${esc(b.id)}">
+    <h4><span class="notr">${botTitle(b)}</span>
+      ${b.admin ? `<span class="badge keep">${tr("Admin")}</span>` : `<span class="badge none notr">${esc(b.owner)}</span>`}
+      ${b.notices ? `<span class="badge keep">${tr("login notices")}</span>` : ""}
+      <span class="hint"><span class="dot ${dot}" style="display:inline-block"></span> ${text}</span></h4>
+    <div class="facts">${tr("Users")}: <span class="notr">${b.users.map(esc).join(", ") || tr("only you")}</span></div>
+    <div class="facts">${tr("Alerts it sends")}:</div>
+    <div class="muni notr">${choices.map(p => `<label><input type="checkbox" data-assign="${esc(b.id)}" value="${esc(p.id)}" ${mine.has(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("") || `<span class="hint">${tr("none")}</span>`}</div>
+    <div class="row">
+      <button onclick="assignBot('${esc(b.id)}')">${tr("Save alerts")}</button>
+      <button onclick="detectBot('${esc(b.id)}')">${tr("Link chat")}</button>
+      <button onclick="testBot('${esc(b.id)}')" ${b.token && b.chat ? "" : "disabled"}>${tr("Test")}</button>
+      <button onclick="renameBot('${esc(b.id)}')">${tr("Rename")}</button>
+      <button onclick="showReplaceToken('${esc(b.id)}')">${b.token ? tr("Replace token") : tr("Add token")}</button>
+      <button onclick="deleteBot('${esc(b.id)}')">${tr("Delete")}</button>
+    </div>
+    <div class="extra" id="extra-${esc(b.id)}"></div>
+    <div class="msg" id="botmsg-${esc(b.id)}"></div>
+  </div>`;
+}
+async function loadBots(keepMsgFor) {
   try {
     const r = await api("/api/bots/overview");
-    const state = b => !b.token ? ["bad", tr("no token")] : !b.chat ? ["warn", tr("no chat")] : b.listening ? ["ok", tr("listening")] : ["warn", tr("set up, not listening")];
-    $("botOverview").innerHTML = (!r.bots.length ? `<p class="hint">${tr("No bot yet.")}</p>` :
-      `<table><tr><th>${tr("Bot")}</th><th>${tr("Owner")}</th><th>${tr("Alerts")}</th><th>${tr("Users")}</th><th>${tr("State")}</th></tr>` + r.bots.map(b => {
-        const [dot, text] = state(b);
-        return `<tr><td><b class="notr">${esc(b.name)}</b>${b.handle ? `<br><span class="hint notr">@${esc(b.handle)}</span>` : ""}${b.notices ? `<br><span class="badge keep">${tr("login notices")}</span>` : ""}</td>` +
-          `<td>${b.admin ? `<span class="badge keep">${tr("Admin")}</span>` : `<span class="badge none notr">${esc(b.owner)}</span>`}</td>` +
-          `<td class="notr">${b.profiles.map(p => esc(p.name)).join(", ") || `<span class="hint">${tr("none")}</span>`}</td>` +
-          `<td class="notr">${b.users.map(esc).join(", ") || `<span class="hint">${tr("only you")}</span>`}</td>` +
-          `<td><span class="dot ${dot}" style="display:inline-block"></span> ${text}</td></tr>`;
-      }).join("") + "</table>") +
+    botRows = r.bots;
+    $("botCards").innerHTML = (!r.bots.length ? `<p class="hint">${tr("No bot yet.")}</p>` : r.bots.map(botCard).join("")) +
       (r.no_bot.length ? `<p class="hint" style="margin-top:10px">${tr("Alerts without a bot: {list}", { list: r.no_bot.map(p => esc(p.name)).join(", ") })}</p>` : "");
-  } catch (e) { $("botOverview").textContent = e.message; }
+  } catch (e) { $("botCards").textContent = e.message; }
+}
+const botById = id => botRows.find(b => b.id === id) || { id, name: id, handle: "", profiles: [] };
+async function botAction(id, fn) {
+  try { await fn(); } catch (e) { const m = $("botmsg-" + id); if (m) msg("botmsg-" + id, "bad", e.message); else toast(e.message); }
+}
+async function assignBot(id) {
+  const ids = [...document.querySelectorAll(`input[data-assign="${id}"]:checked`)].map(c => c.value);
+  await botAction(id, async () => { await api("/api/bots/assign", { id, profiles: ids }); await loadBots(); await loadSettings(); toast(tr("Saved.")); });
+}
+async function renameBot(id) {
+  const name = prompt(tr("New name for this bot (for you):"), botById(id).name);
+  if (!name) return;
+  await botAction(id, async () => { await api("/api/bots/update", { id, name }); await loadBots(); await loadSettings(); });
+}
+function showReplaceToken(id) {
+  const b = botById(id);
+  $("extra-" + id).innerHTML = `<label for="tok-${esc(id)}">${b.token ? tr("New token for this bot") : tr("Token for this bot")}</label>
+    <input type="password" id="tok-${esc(id)}" autocomplete="off">
+    <div class="row"><button class="primary" onclick="replaceToken('${esc(id)}')">${tr("Check and save")}</button><button onclick="$('extra-${esc(id)}').innerHTML=''">${tr("Cancel")}</button></div>
+    <p class="hint">${tr("To add another bot, use + Add a bot instead: this replaces the bot of this card.")}</p>`;
+}
+async function replaceToken(id) {
+  const b = botById(id), token = $("tok-" + id).value.trim();
+  await botAction(id, async () => {
+    const found = await api("/api/bots/check", { id, token });
+    if (b.token && found.handle !== b.handle) {
+      const alerts = b.profiles.map(p => p.name).join(", ") || tr("none");
+      if (!confirm(tr("@{old} will be replaced by @{new} in \"{name}\". Its alerts ({alerts}) will then come from @{new}. Continue?",
+        { old: b.handle || tr("the current bot"), new: found.handle, name: b.name, alerts }))) return;
+    }
+    await api("/api/bots/update", { id, token });
+    await loadBots(); await loadSettings();
+    msg("botmsg-" + id, "ok", tr("Token saved: @{bot}. If its chat changed, click Link chat.", { bot: found.handle }));
+  });
+}
+async function deleteBot(id) {
+  const b = botById(id);
+  const alerts = b.profiles.map(p => p.name).join(", ");
+  if (!confirm(tr("Remove \"{name}\" from this tool?", { name: b.name }) + (alerts ? " " + tr("These alerts will have no bot: {alerts}.", { alerts }) : "") +
+    " " + tr("The bot itself stays in Telegram (BotFather).") + (b.notices ? " " + tr("Login notices will go to the next admin bot.") : ""))) return;
+  await botAction(id, async () => { await api("/api/bots/delete", { id }); await loadBots(); await loadSettings(); toast(tr("Bot removed.")); });
+}
+async function detectBot(id, box) {
+  box = box || "extra-" + id;
+  await botAction(id, async () => {
+    const d = await api("/api/bots/detect", { id });
+    $(box).innerHTML = !d.chats.length
+      ? `<p class="hint">${tr("No message yet: open @{bot} in Telegram, send it a message, then click Link chat again.", { bot: esc(d.bot) })}</p>`
+      : `<table><tr><th>${tr("Name")}</th><th>${tr("Username")}</th><th>${tr("Chat id")}</th><th></th></tr>` + d.chats.map(c =>
+        `<tr><td class="notr">${esc(c.name)}</td><td class="notr">${c.username ? "@" + esc(c.username) : ""}</td><td class="notr">${esc(c.id)}</td><td><button onclick="useBotChat('${esc(id)}', '${esc(c.id)}')">${tr("Use this chat")}</button></td></tr>`).join("") + "</table>";
+  });
+}
+async function useBotChat(id, chat) {
+  await botAction(id, async () => {
+    await api("/api/bots/update", { id, chat_id: chat }); await loadBots(); await renderAddedBot();
+    const m = $("botmsg-" + id); if (m) msg("botmsg-" + id, "ok", tr("Chat linked. Now send a test."));
+  });
+}
+async function testBot(id) {
+  await botAction(id, async () => { await api("/api/bots/test", { id }); msg("botmsg-" + id, "ok", tr("Sent. Check Telegram.")); });
+}
+// + Add a bot: name and token create a NEW bot; then its card (chat, test, alerts) shows in the form.
+let addedBot = "";
+function openAddBot() { addedBot = ""; $("addBot").hidden = false; $("addStep1").hidden = false; $("addStep2").hidden = true; $("addName").value = ""; $("addToken").value = ""; $("addMsg").className = "msg"; $("addName").focus(); }
+async function closeAddBot() { $("addBot").hidden = true; addedBot = ""; $("addBotCard").innerHTML = ""; await loadBots(); }
+async function addBot() {
+  const btn = event.target;
+  await busy(btn, async () => {
+    try {
+      const r = await api("/api/bots/add", { name: $("addName").value.trim(), token: $("addToken").value.trim() });
+      addedBot = r.id; $("addToken").value = "";
+      $("addHandle").textContent = "@" + r.handle;
+      $("addLink").innerHTML = ` (<a href="https://t.me/${esc(r.handle)}" target="_blank" rel="noopener">@${esc(r.handle)}</a>)`;
+      $("addStep1").hidden = true; $("addStep2").hidden = false; $("addMsg").className = "msg";
+      await loadBots(); await renderAddedBot(); await loadSettings();
+    } catch (e) { msg("addMsg", "bad", e.message); }
+  });
+}
+async function renderAddedBot() {
+  if (!addedBot) return;
+  const b = botRows.find(x => x.id === addedBot);
+  if (!b) return;
+  document.querySelector(`#botCards [data-bot="${addedBot}"]`)?.remove();  // shown here, not twice
+  $("addBotCard").innerHTML = botCard(b);
 }
 async function loadUsers() {
-  loadBotOverview();
   try {
     const r = await api("/api/users");
     const boxes = (prefix, chosen) => r.profiles.map(p => `<label><input type="checkbox" data-${prefix} value="${esc(p.id)}" ${chosen.includes(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("");

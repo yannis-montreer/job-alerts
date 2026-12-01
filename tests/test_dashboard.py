@@ -186,7 +186,7 @@ def test_every_dashboard_text_has_a_french_translation():
     missing += [s for s in re.findall(r'\btr\("((?:[^"\\]|\\.)*)"', script) + re.findall(r"\btr\('((?:[^'\\]|\\.)*)'", script)
                 if s.replace('\\"', '"') not in fr]
     missing += [s for s in re.findall(r'\["(?:ads|sorted|relevant|sent|kept|rejected)", "([a-z ]+)"\]', script) if s not in fr]  # stat labels
-    assert not missing, missing
+    assert not missing, " | ".join(missing)
 
 
 def test_french_placeholders_match_english():
@@ -524,3 +524,98 @@ def test_a_user_does_not_see_the_admins_bot_and_can_add_their_own(two_alerts, mo
     s = c.get("/api/settings", base_url=REMOTE, headers=H).get_json()
     assert [b["id"] for b in s["bots"]] == [mine.id] and not s["admin_bot"]
     assert [b.id for b in dashboard.notice_bots()] == [b.id for b in profiles.admin_bots()] and mine.id not in [b.id for b in dashboard.notice_bots()]
+
+
+# --- Bots page: each bot managed on its own -------------------------------------------------------
+
+class _Resp:
+    def __init__(self, data):
+        self._data = data
+
+    def json(self):
+        return self._data
+
+
+@pytest.fixture
+def bots_admin(client, env_file, monkeypatch):
+    """The admin, with .env changes visible at once and a fake Telegram that knows a few tokens."""
+    def reload():
+        for k, v in dotenv_values(env_file).items():
+            monkeypatch.setenv(k, v or "")
+    monkeypatch.setattr(dashboard, "reload_settings", reload)
+    reload()
+    known = {"11111": "alex_bot", "22222": "anna_bot", "33333": "kari_bot"}
+
+    def fake_post(url, **kw):
+        number = url.split("/bot", 1)[1].split(":")[0]
+        return _Resp({"ok": True, "result": {"username": known[number]}} if number in known else {"ok": False})
+    monkeypatch.setattr(dashboard.requests, "post", fake_post)
+    monkeypatch.setattr(dashboard, "bot_handle", lambda b: known.get((b.token or "").split(":")[0], ""))
+    client.post("/api/settings", base_url=BASE, headers=H, json={"PROFILE_NAME": "Alex"})  # p1 + bot b1
+    client.post("/api/profiles", base_url=BASE, headers=H, json={"name": "Anna"})
+    return client
+
+
+TOKEN = lambda n: f"{n}:" + "A" * 35  # noqa: E731
+
+
+def test_adding_a_bot_never_touches_another(bots_admin, env_file):
+    c = bots_admin
+    dashboard.write_env({"TELEGRAM_BOT_TOKEN": TOKEN(11111)})
+    bad = c.post("/api/bots/add", base_url=BASE, headers=H, json={"name": "Anna's alerts", "token": "nope"})
+    assert bad.status_code == 400 and "bot token" in bad.get_json()["error"]
+    same = c.post("/api/bots/add", base_url=BASE, headers=H, json={"name": "Again", "token": TOKEN(11111)})
+    assert same.status_code == 400 and "already in the list" in same.get_json()["error"]
+    unknown = c.post("/api/bots/add", base_url=BASE, headers=H, json={"name": "X", "token": TOKEN(99999)})
+    assert unknown.status_code == 400 and "refused" in unknown.get_json()["error"]
+    r = c.post("/api/bots/add", base_url=BASE, headers=H, json={"name": "Anna's alerts", "token": TOKEN(22222)}).get_json()
+    assert r == {"ok": True, "id": "b2", "handle": "anna_bot"}
+    env = dotenv_values(env_file)
+    assert env["BOT_B2_TOKEN"] == TOKEN(22222) and env["TELEGRAM_BOT_TOKEN"] == TOKEN(11111)
+    assert [p.bot for p in profiles.all_profiles()] == ["b1", ""]  # used by no alert until assigned
+    assert c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b2", "profiles": ["p2"]}).status_code == 200
+    assert c.post("/api/bots/update", base_url=BASE, headers=H, json={"id": "b2", "chat_id": "77", "name": "Anna"}).status_code == 200
+    b2 = profiles.get_bot("b2")
+    assert (b2.name, b2.chat_id, profiles.get("p2").bot) == ("Anna", "77", "b2")
+    # ticking p2 for b1 moves it there (a profile has one bot); unticking leaves it without one
+    c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b1", "profiles": ["p1", "p2"]})
+    assert profiles.get("p2").bot == "b1"
+    c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b1", "profiles": ["p1"]})
+    assert profiles.get("p2").bot == ""
+
+
+def test_replacing_a_token_is_explicit_and_checked(bots_admin, env_file):
+    c = bots_admin
+    dashboard.write_env({"TELEGRAM_BOT_TOKEN": TOKEN(11111)})
+    c.post("/api/bots/add", base_url=BASE, headers=H, json={"name": "Anna", "token": TOKEN(22222)})
+    taken = c.post("/api/bots/check", base_url=BASE, headers=H, json={"id": "b2", "token": TOKEN(11111)})
+    assert taken.status_code == 400 and "already in the list" in taken.get_json()["error"]
+    assert c.post("/api/bots/check", base_url=BASE, headers=H, json={"id": "b2", "token": TOKEN(33333)}).get_json()["handle"] == "kari_bot"
+    assert c.post("/api/bots/check", base_url=BASE, headers=H, json={"id": "b2", "token": TOKEN(22222)}).status_code == 200  # its own
+    assert c.post("/api/bots/update", base_url=BASE, headers=H, json={"id": "b2", "token": TOKEN(33333)}).status_code == 200
+    env = dotenv_values(env_file)
+    assert env["BOT_B2_TOKEN"] == TOKEN(33333) and env["TELEGRAM_BOT_TOKEN"] == TOKEN(11111)
+
+
+def test_deleting_a_bot_frees_its_alerts_and_token(bots_admin, env_file):
+    c = bots_admin
+    c.post("/api/bots/add", base_url=BASE, headers=H, json={"name": "Anna", "token": TOKEN(22222)})
+    c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b2", "profiles": ["p2"]})
+    assert c.post("/api/bots/delete", base_url=BASE, headers=H, json={"id": "b2"}).status_code == 200
+    assert profiles.get_bot("b2") is None and profiles.get("p2").bot == ""
+    assert dotenv_values(env_file)["BOT_B2_TOKEN"] == ""
+    assert c.post("/api/bots/delete", base_url=BASE, headers=H, json={"id": "b9"}).status_code == 400
+
+
+def test_bot_actions_are_the_admins_and_user_bots_stay_with_their_user(two_alerts):
+    c = two_alerts
+    for path in ("/api/bots/add", "/api/bots/update", "/api/bots/assign", "/api/bots/delete",
+                 "/api/bots/check", "/api/bots/detect", "/api/bots/test"):
+        assert c.post(path, base_url=REMOTE, headers=H, json={"id": "b1"}).status_code == 403, path
+    c.post("/api/bots", base_url=REMOTE, headers=H, json={"name": "Kari's bot"})  # as the user kari, on p2
+    mine = profiles.get("p2").bot
+    r = c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": mine, "profiles": ["p1", "p2"]})
+    assert r.status_code == 400 and "user's bot" in r.get_json()["error"]
+    assert profiles.get("p1").bot == "b1"
+    ov = {b["id"]: b for b in c.get("/api/bots/overview", base_url=BASE, headers=H).get_json()["bots"]}
+    assert ov[mine]["owner_profiles"] == ["p2"] and ov["b1"]["owner_profiles"] == []
