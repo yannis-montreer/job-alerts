@@ -209,3 +209,47 @@ def test_check_gemini(monkeypatch):
     monkeypatch.setattr(triage.requests, "get", lambda url, headers, timeout: FakeResponse(
         200, {"name": "models/gemini-flash-latest", "displayName": "Gemini Flash Latest"}))
     assert triage.check_gemini()["name"] == "Gemini Flash Latest"
+
+
+def _owner_message(update_id, owner={"id": 42}):
+    return {"update_id": update_id, "message": {"from": owner, "chat": owner, "text": "/start"}}
+
+
+def test_new_bot_token_starts_from_its_first_update(con, monkeypatch):
+    """A bot given a new token (a new Telegram bot) has lower update numbers: no endless loop."""
+    bot = telegram.profiles.get_bot("b1")
+    monkeypatch.setattr(telegram, "_bot", lambda b=None: bot)
+    db.set_meta(con, "tg_bot:b1", "111")
+    db.set_meta(con, "tg_offset:b1", "649055234")
+    monkeypatch.setenv(bot.token_env, "222:new-token")
+    calls = []
+
+    def fake_api(method, **params):
+        if method == "getUpdates":
+            calls.append(params.get("offset"))
+            # Like Telegram: nothing at or after the offset is confirmed, so the update comes back.
+            return [_owner_message(5)] if (params.get("offset") or 0) <= 5 else []
+        return {}
+
+    monkeypatch.setattr(telegram, "api", fake_api)
+    stats = telegram.collect_updates(con, bot=bot)
+    assert stats["updates"] == 1 and calls == [None, 6]
+    assert db.get_meta(con, "tg_offset:b1") == "6" and db.get_meta(con, "tg_bot:b1") == "222"
+
+
+def test_update_below_the_offset_does_not_loop(con, monkeypatch):
+    bot = telegram.profiles.get_bot("b1")
+    monkeypatch.setattr(telegram, "_bot", lambda b=None: bot)
+    db.set_meta(con, "tg_bot:b1", (bot.token or "").split(":")[0])
+    db.set_meta(con, "tg_offset:b1", "1000")
+    calls = []
+
+    def fake_api(method, **params):
+        if method == "getUpdates":
+            calls.append(params.get("offset"))
+            return [_owner_message(5)] if params.get("offset") in (None, 1000) or params["offset"] <= 5 else []
+        return {}
+
+    monkeypatch.setattr(telegram, "api", fake_api)
+    telegram.collect_updates(con, bot=bot)
+    assert calls == [1000, 6]

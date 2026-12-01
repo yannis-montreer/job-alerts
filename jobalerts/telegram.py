@@ -224,6 +224,16 @@ def collect_updates(con, wait: int = 0, bot=None) -> dict:
     stats = dict(updates=0, decisions=0, notes=0, ignored=0)
     offset_key = f"tg_offset:{bot.id}"
     offset = int(db.get_meta(con, offset_key, "0"))
+    # A new token is a new Telegram bot, with its own update numbers: start again from its first one.
+    # (The number before ":" identifies the bot; it is not secret.)
+    token_key, ident = f"tg_bot:{bot.id}", (bot.token or "").split(":")[0]
+    known = db.get_meta(con, token_key)
+    if known != ident:
+        if known is not None:  # (None: first run with this check, nothing to reset)
+            log.info("Bot %s: new Telegram bot, reading its updates from the start", bot.id)
+            offset = 0
+            db.set_meta(con, offset_key, "0")
+        db.set_meta(con, token_key, ident)
     to_ack = []  # (chat_id, message_id, uuid, decision, profile)
     while True:
         # allowed_updates is remembered by Telegram: always include callback_query,
@@ -241,7 +251,7 @@ def collect_updates(con, wait: int = 0, bot=None) -> dict:
                         bot.id, lost, updates[0]["update_id"])
         for u in updates:
             stats["updates"] += 1
-            offset = max(offset, u["update_id"] + 1)
+            offset = u["update_id"] + 1  # Telegram sends them in order: confirms everything read so far
             if not _is_owner(u, bot):
                 if "callback_query" in u:
                     _answer(u["callback_query"], bot)
