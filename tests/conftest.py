@@ -52,6 +52,8 @@ def isolated_preferences(tmp_path, monkeypatch):
     from jobalerts import cvdocs, users
     monkeypatch.setattr(cvdocs, "APPS_DIR", tmp_path / "applications")  # never the real documents
     monkeypatch.setattr(users, "PATH", tmp_path / "users.json")  # never the real accounts
+    from jobalerts import config
+    monkeypatch.setattr(config, "LOG_DIR", tmp_path / "logs")  # never the real logs
 
 
 from jobalerts import dashboard as _dashboard  # noqa: E402

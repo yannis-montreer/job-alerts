@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import claude_auth, db, heartbeat, kit, profiles, telegram
+from . import claude_auth, db, heartbeat, kit, logs, profiles, telegram
 
 log = logging.getLogger(__name__)
 WAIT_S = 50              # long-polling wait per request
@@ -94,6 +94,7 @@ class Listener:
             self.kits_due.clear()
             if time.monotonic() - checked > 3 * 3600:  # Claude login / token expiry, for the admin
                 checked = time.monotonic()
+                logs.cleanup()  # day files older than 90 days
                 try:
                     claude_auth.check_expiry(con)
                 except Exception as e:

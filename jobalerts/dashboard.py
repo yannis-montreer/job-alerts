@@ -43,7 +43,7 @@ from dotenv import dotenv_values, load_dotenv
 from flask import Flask, abort, g, jsonify, redirect, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import config, cvdocs, db, finn, linkedin, listener, preferences, profiles, telegram, texts, triage, users
+from . import config, cvdocs, db, finn, linkedin, listener, logs, preferences, profiles, telegram, texts, triage, users
 
 ROOT = config.ROOT
 ENV_PATH = ROOT / ".env"
@@ -51,7 +51,6 @@ ENV_EXAMPLE = ROOT / ".env.example"
 PROFILE_EXAMPLE = ROOT / "profile.example.md"
 PAGE = Path(__file__).with_name("dashboard.html")
 PAGE_FR = Path(__file__).with_name("dashboard_fr.json")
-LOG_FILE = config.LOG_DIR / "jobalerts.log"
 PYTHONW = ROOT / ".venv" / "Scripts" / "pythonw.exe"
 PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 DEFAULT_PORT = 8765
@@ -221,6 +220,73 @@ def _guard():
 @app.teardown_request
 def _profile_done(exc=None):
     profiles._local.profile = None
+
+
+@app.after_request
+def _audit(resp):
+    """Every change made on the dashboard goes to the activity log: who, from where, what (never a
+    secret's value), and whether it was refused."""
+    try:
+        if request.method != "POST" or not (request.path.startswith("/api/") or request.path == "/login"):
+            return resp
+        if request.path == "/login":
+            who = request.form.get("username", "").strip().lower()[:30] or users.ADMIN
+            changes = {}
+        else:
+            acc = getattr(g, "account", None) or {}
+            who = acc.get("username") or "?"
+            changes = _audit_summary(request.get_json(silent=True) or {})
+        files = [f.filename for f in request.files.values() if f.filename]
+        if resp.status_code < 400:
+            result = "ok"
+        else:
+            err = ""
+            if resp.is_json:
+                err = str((resp.get_json(silent=True) or {}).get("error", ""))[:200]
+            result = f"refused ({resp.status_code})" + (f": {err}" if err else "")
+        profile = request.headers.get("X-Profile", "")
+        if profile:
+            p = profiles.get(profile)
+            profile = f"{p.name or p.id} ({p.id})" if p else profile
+        logs.audit(AUDIT_LABELS.get(request.path, request.path), who=who,
+                   source="this computer" if is_local() else _client(), profile=profile,
+                   changes=changes, files=files, note=getattr(g, "audit_note", ""), result=result)
+    except Exception as e:  # the log must never break the page
+        print(f"activity log failed: {type(e).__name__}")
+    return resp
+
+
+AUDIT_LABELS = {
+    "/login": "Login", "/api/settings": "Settings saved", "/api/profile": "Profile text saved",
+    "/api/preferences": "Preferences saved", "/api/schedule": "Schedule changed", "/api/run": "Run started from the dashboard",
+    "/api/profiles": "Profile created", "/api/profiles/delete": "Profile deleted", "/api/bots": "Bot added (by a user)",
+    "/api/bots/add": "Bot added", "/api/bots/update": "Bot changed", "/api/bots/assign": "Bot alerts changed",
+    "/api/bots/delete": "Bot removed", "/api/bots/check": "Bot token checked", "/api/bots/detect": "Bot chat detection",
+    "/api/bots/test": "Bot test message", "/api/telegram/test": "Telegram test message",
+    "/api/telegram/detect": "Telegram chat detection", "/api/users": "User created", "/api/users/update": "User changed",
+    "/api/users/delete": "User deleted", "/api/account": "Own password changed", "/api/language": "Language changed",
+    "/api/remote": "Phone access changed", "/api/heartbeat": "Down alert changed", "/api/claude/token": "Claude token changed",
+    "/api/cv/upload": "CV uploaded", "/api/cv/facts": "CV facts saved", "/api/cv/layout": "CV layout saved",
+    "/api/cv/layout/reset": "CV layout reset", "/api/gmail/test": "Gmail test",
+}
+_SECRET_FIELD = re.compile(r"token|password|secret|key|hash|^current$|^new$|^url$", re.I)
+
+
+def _audit_summary(body: dict) -> dict:
+    """What was sent, readable and short; secret fields only say that they changed."""
+    out = {}
+    for k, v in body.items():
+        if k == "clear" and isinstance(v, list):
+            out["cleared"] = ", ".join(map(str, v))[:200]
+        elif _SECRET_FIELD.search(k):
+            out[k] = "(changed)" if str(v or "").strip() else "(unchanged)"
+        elif isinstance(v, (dict, list)):
+            text = json.dumps(v, ensure_ascii=False)
+            out[k] = text if len(text) <= 200 else text[:200] + "…"
+        else:
+            text = str(v)
+            out[k] = text if len(text) <= 120 else text[:120] + "…"
+    return out
 
 
 @app.after_request
@@ -425,12 +491,7 @@ def ensure_profile_tasks():
 
 
 def log_tail(n: int = 60) -> list[str]:
-    if not LOG_FILE.exists():
-        return []
-    with LOG_FILE.open("rb") as f:
-        f.seek(0, 2)
-        f.seek(max(0, f.tell() - 64_000))
-        lines = f.read().decode("utf-8", "replace").splitlines()
+    lines = logs.tail("runs", 2000)
     return [telegram_safe(line) for line in lines[-n:]]
 
 
@@ -1445,6 +1506,7 @@ def bots_add():
     write_env({bot.token_env: token})
     profiles.save(data)
     _handles[token] = found["handle"]
+    g.audit_note = f"{name}: @{found['handle']} ({bot.id})"
     return jsonify(ok=True, id=bot.id, handle=found["handle"])
 
 
@@ -1465,8 +1527,12 @@ def bots_update():
         bot.chat_id = chat
     token = str(body.get("token", "")).strip()
     if token:
-        _token_check(token, except_bot=bot.id)
+        old = bot_handle(bot)
+        new = _token_check(token, except_bot=bot.id)["handle"]
         write_env({bot.token_env: token})
+        g.audit_note = f"{bot.name or bot.id}: token replaced, @{old or '?'} → @{new}"
+    elif "name" in body or "chat_id" in body:
+        g.audit_note = f"{bot.name or bot.id} (@{bot_handle(bot) or '?'})"
     profiles.save(data)
     return jsonify(ok=True)
 
@@ -1496,6 +1562,7 @@ def bots_assign():
 def bots_delete():
     """Remove a bot from the list (its profiles are left without a bot). Telegram keeps the bot itself."""
     data, bot = _admin_bot_by_id(str((request.get_json(force=True) or {}).get("id", "")))
+    g.audit_note = f"{bot.name or bot.id} (@{bot_handle(bot) or '?'})"
     for p in data["profiles"]:
         if p.bot == bot.id:
             p.bot = ""
@@ -1521,6 +1588,41 @@ def bots_test():
         raise UserError("Link the chat first (Detect)")
     telegram.send_text("✅ Job alerts: test message from the dashboard. Telegram works.", bot=bot)
     return jsonify(ok=True)
+
+
+@app.get("/api/logs/days")
+def logs_days():
+    return jsonify(ok=True, days=logs.days(), keep=logs.KEEP_DAYS)
+
+
+@app.get("/api/logs")
+def logs_read():
+    try:
+        r = logs.read(request.args.get("kind", "activity"), request.args.get("day", ""),
+                      request.args.get("errors") == "1", request.args.get("q", ""))
+    except ValueError as e:
+        raise UserError(str(e)) from None
+    if request.args.get("kind") != "activity":
+        r["entries"] = [telegram_safe(e) for e in r["entries"]]
+    return jsonify(ok=True, **r)
+
+
+@app.get("/api/logs/download")
+def logs_download():
+    """A zip of the day files of the last N days (all kinds), to look at or send for help."""
+    import io
+    import zipfile
+    n = max(1, min(int(request.args.get("days", "7") or 7), logs.KEEP_DAYS))
+    wanted = set(logs.days()[:n])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(config.LOG_DIR.iterdir()) if config.LOG_DIR.exists() else []:
+            m = logs.FILE.match(p.name)
+            if m and m.group(2) in wanted:
+                z.writestr(p.name, telegram_safe(p.read_text(encoding="utf-8", errors="replace")))
+    buf.seek(0)
+    return send_file(buf, mimetype="application/zip", as_attachment=True,
+                     download_name=f"job-alerts-logs-{datetime.now():%Y-%m-%d}.zip")
 
 
 @app.get("/api/bots/overview")
@@ -1638,7 +1740,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.service:
         config.LOG_DIR.mkdir(parents=True, exist_ok=True)
-        sys.stdout = sys.stderr = open(config.LOG_DIR / "dashboard.log", "a", encoding="utf-8", buffering=1)
+        logs.split_old_files()  # the old single files become day files (once)
+        sys.stdout = sys.stderr = logs.DailyStream("dashboard")  # logs/dashboard-<day>.log
         PORT = service_port()
         if _free_port(PORT) != PORT:
             print(f"{datetime.now():%Y-%m-%d %H:%M} port {PORT} already in use: not starting")
@@ -1648,6 +1751,8 @@ def main(argv=None) -> int:
         logging.basicConfig(level=logging.INFO, stream=sys.stdout,
                             format="%(asctime)s %(levelname)s %(name)s: %(message)s")
         logging.getLogger("werkzeug").setLevel(logging.WARNING)  # no line per request
+        logging.getLogger().addHandler(logs.RepeatAlert(logs.notify_admin))  # same error again and again
+        logs.audit("Dashboard started", who="system")
         listener.Listener().start()  # Telegram taps, acknowledged within seconds
     else:
         if not args.no_browser and _is_dashboard(service_port()):  # the always-on dashboard is running

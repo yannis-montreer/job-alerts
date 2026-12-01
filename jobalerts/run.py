@@ -4,7 +4,7 @@
   python -m jobalerts.run --collect-only  catch-up run: only reads Telegram clicks and replies
   add --console to also log to the console
 
-On failure: full log in logs/jobalerts.log, error message on Telegram, exit code 1.
+On failure: full log in logs/jobalerts-<day>.log, error message on Telegram, exit code 1.
 Nothing is lost: unsorted or unsent ads stay in the database and are picked up at the next
 run, and the NAV window goes back to the last success.
 """
@@ -19,26 +19,16 @@ import time
 import traceback
 from datetime import datetime, timedelta, timezone
 
-from . import claude_auth, config, db, finn, kit, linkedin, listener, nav, profiles, telegram, triage
+from . import claude_auth, config, db, finn, kit, linkedin, listener, logs, nav, profiles, telegram, triage
 from .texts import t
 
 LOGIN_WARN_DAYS = 5
 
 
 def setup_logging(console: bool):
-    config.LOG_DIR.mkdir(parents=True, exist_ok=True)
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
-    root = logging.getLogger()
-    root.setLevel(logging.INFO)
-    root.handlers.clear()
-    fh = logging.handlers.RotatingFileHandler(
-        config.LOG_DIR / "jobalerts.log", maxBytes=1_000_000, backupCount=5, encoding="utf-8")
-    fh.setFormatter(fmt)
-    root.addHandler(fh)
-    if console:
-        sh = logging.StreamHandler()
-        sh.setFormatter(fmt)
-        root.addHandler(sh)
+    """One log file per day (logs/jobalerts-<day>.log), kept 90 days."""
+    logs.setup("runs", console)
+    logs.cleanup()
 
 
 def scrub(text: str) -> str:
@@ -203,6 +193,8 @@ def main(argv=None) -> int:
     setup_logging(args.console)
     mode = "catch-up" if args.collect_only else ("full" + (f" {args.profile}" if args.profile else ""))
     logging.info("=== %s run ===", mode)
+    if not args.collect_only:  # catch-up runs (every few minutes) would only add noise
+        logs.audit("Run started", who="system", mode=mode)
     try:
         if args.collect_only:
             code = run(True)
@@ -210,9 +202,13 @@ def main(argv=None) -> int:
             with RunLock():
                 code = run(False, args.profile)
         logging.info("=== %s run done ===", mode)
+        if not args.collect_only:
+            logs.audit("Run finished", who="system", mode=mode,
+                       result="ok" if code == 0 else "failed (a profile failed: see Runs log)")
         return code
     except Exception as e:
         logging.error("%s run failed:\n%s", mode, scrub(traceback.format_exc()))
+        logs.audit("Run finished", who="system", mode=mode, result=f"failed: {scrub(str(e))[:200]}")
         try:
             label = t("mode_collect") if args.collect_only else t("mode_full")
             telegram.send_text(t("run_failed", mode=label, err=scrub(str(e))[:600]))

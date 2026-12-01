@@ -170,7 +170,14 @@ sends the admin's Telegram bot: that the computer restarted (and whether the shu
 unexpected, e.g. a power cut), then either "back up" as soon as the dashboard answers, or, after
 5 minutes, a request to log in to Windows (the dashboard, the Telegram buttons and the daily runs
 need a login; automatic Windows login avoids the wait). `-Test` sends the notices right away;
-the log is `logs/boot.log`.
+the log is `logs/boot-<day>.log`.
+
+**Logs.** Every day gets its own log files, kept 90 days, and an activity log of who did what: each
+dashboard change with the account, where from and the result (refusals included; tokens and passwords
+only show as "changed"), logins, Telegram clicks and replies, and runs. The admin reads them on the
+**Logs** page (filter by day, word or errors only; download 7 or 90 days as a zip). When the same error
+happens 5 times in 30 minutes in the always-on part, the admin gets one Telegram message about it (at most
+once a day per error).
 
 **Down alert.** The always-on dashboard pings an outside monitor (`HEARTBEAT_URL`, e.g. a free
 Healthchecks.io check with period 5 min and grace 10 min) every 5 minutes; when the pings stop
@@ -326,7 +333,8 @@ same minute wait for each other, so new ads are fetched once.
 | `tests/` | Unit tests (no network, no secrets) |
 | `.github/workflows/ci.yml` | GitHub Actions: runs the tests on each push and pull request |
 | `data/jobs.db` | Local database: ads seen, decisions, notes (git-ignored) |
-| `logs/jobalerts.log` | Log, 5 rotating files of 1 MB (git-ignored) |
+| `logs/<kind>-<day>.log` | Logs, one file per day, kept 90 days (git-ignored): `jobalerts` (runs), `dashboard` (always-on part), `boot` (restarts) |
+| `logs/activity-<day>.jsonl` | Activity log: who did what on the dashboard, logins, Telegram clicks, runs (no secrets) |
 
 ## Development
 

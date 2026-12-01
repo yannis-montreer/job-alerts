@@ -102,9 +102,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--test", action="store_true", help="send the notices now")
     args = ap.parse_args(argv)
-    config.LOG_DIR.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(filename=config.LOG_DIR / "boot.log", level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    from . import logs
+    logs.setup("boot")
+    logs.audit("Computer restarted", who="system")
     bot = admin_bot()
     if bot is None:
         log.error("No admin Telegram bot with a token and a chat: nothing sent")

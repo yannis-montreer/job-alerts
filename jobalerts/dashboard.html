@@ -99,6 +99,10 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
 .mustmsg { display: none; }
 .must-change .mustmsg { display: block; }
 .userrow { border-top: 1px solid var(--line); padding: 12px 0; }
+.logtable td { vertical-align: top; font-size: 13px; }
+.logtable tr.logbad td { color: var(--bad); }
+.logerr { color: var(--bad); }
+label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; }
 .botcard { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
 .botcard h4 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .botcard .facts { font-size: 13px; color: var(--muted); margin: 2px 0; }
@@ -175,6 +179,7 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
   <a href="#history">History</a>
   <a href="#phone" class="adminonly">Phone access</a>
   <a href="#users" class="adminonly">Users</a>
+  <a href="#logs" class="adminonly">Logs</a>
   <a href="#account" class="useronly">My account</a>
   <a href="/logout" id="logoutLink" hidden>Log out</a>
 </nav>
@@ -182,7 +187,7 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
   <a href="#overview" data-tabs="overview"><span class="ic notr">🏠</span><span>Overview</span></a>
   <a href="#history" data-tabs="history"><span class="ic notr">📋</span><span>History</span></a>
   <a href="#run" data-tabs="run"><span class="ic notr">▶️</span><span>Run now</span></a>
-  <a href="#menu" data-tabs="menu prefs search sources telegram ai schedule phone users account"><span class="ic notr">☰</span><span>Menu</span></a>
+  <a href="#menu" data-tabs="menu prefs search sources telegram ai schedule phone users logs account"><span class="ic notr">☰</span><span>Menu</span></a>
 </div>
 <main>
 
@@ -198,6 +203,7 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
     <a href="#schedule"><span class="ic notr">⏰</span><span>Schedule<span class="sub">Time of the daily message</span></span></a>
     <a href="#phone" class="adminonly"><span class="ic notr">📱</span><span>Phone access<span class="sub">Tailscale, password, home screen</span></span></a>
     <a href="#users" class="adminonly"><span class="ic notr">👥</span><span>Users<span class="sub">Accounts and their alerts</span></span></a>
+    <a href="#logs" class="adminonly"><span class="ic notr">🧾</span><span>Logs<span class="sub">Who did what, errors, download</span></span></a>
     <a href="#account" class="useronly"><span class="ic notr">🔑</span><span>My account<span class="sub">Password</span></span></a>
     <a href="/logout" id="menuLogout" class="phoneonly" hidden><span class="ic notr">🚪</span><span>Log out</span></a>
   </div>
@@ -598,6 +604,36 @@ nav h1 { display: flex; align-items: center; gap: 8px; }
   </div>
 </section>
 
+<section id="logs">
+  <h2>Logs</h2>
+  <p class="lead">What happened, day by day, kept 90 days. Activity is who did what; the other logs are the tool's own notes, for troubleshooting.</p>
+  <div class="card">
+    <div class="grid2">
+      <div><label for="logKind">Log</label>
+        <select id="logKind" onchange="loadLogs()">
+          <option value="activity">Activity (who did what)</option>
+          <option value="dashboard">Always-on (Telegram, kits, errors)</option>
+          <option value="runs">Daily runs (sources, sorting, sending)</option>
+          <option value="boot">Restarts</option>
+        </select></div>
+      <div><label for="logDay">Day</label><select id="logDay" onchange="loadLogs()"></select></div>
+    </div>
+    <label for="logQ">Filter <span class="hint">a name, a bot, a word</span></label>
+    <input type="text" id="logQ" placeholder="e.g. kari, b2, token" onkeydown="if (event.key === 'Enter') loadLogs()">
+    <div class="row">
+      <label class="check"><input type="checkbox" id="logErrors" onchange="loadLogs()"> Errors and refusals only</label>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="loadLogs()">Show</button>
+      <button onclick="downloadFile('/api/logs/download?days=7', '', 'logMsg')">Download the last 7 days</button>
+      <button onclick="downloadFile('/api/logs/download?days=90', '', 'logMsg')">Download all (90 days)</button>
+    </div>
+    <div class="msg" id="logMsg"></div>
+    <div id="logOut" style="margin-top:12px"></div>
+    <p class="hint" style="margin-top:12px">If the same error happens 5 times in 30 minutes, you get one Telegram message about it (at most once a day per error). Tokens and passwords never appear here.</p>
+  </div>
+</section>
+
 <section id="account">
   <h2>My account</h2>
   <p class="lead">Logged in as <b class="notr" id="meName"></b>.</p>
@@ -799,6 +835,7 @@ function show() {
   if (id === "phone") { loadRemote(); loadHeartbeat(); }
   if (id === "users") loadUsers();
   if (id === "telegram" && !IS_USER) loadBots();
+  if (id === "logs" && !IS_USER) openLogs();
   if (id === "account") $("meName").textContent = ME.username || "";
   if (window.innerWidth < 760) window.scrollTo(0, 0);
 }
@@ -1347,6 +1384,46 @@ async function renderAddedBot() {
   document.querySelector(`#botCards [data-bot="${addedBot}"]`)?.remove();  // shown here, not twice
   $("addBotCard").innerHTML = botCard(b);
 }
+// ---------- Logs (admin) ----------
+async function loadLogDays() {
+  try {
+    const r = await api("/api/logs/days");
+    const cur = $("logDay").value;
+    const today = new Date().toISOString().slice(0, 10);
+    const days = r.days.includes(today) ? r.days : [today, ...r.days];
+    $("logDay").innerHTML = days.map(d => `<option value="${esc(d)}">${esc(d)}${d === today ? " (" + esc(tr("today")) + ")" : ""}</option>`).join("");
+    if (cur && days.includes(cur)) $("logDay").value = cur;
+  } catch (e) { msg("logMsg", "bad", e.message); }
+}
+function activityRow(e) {
+  const bad = String(e.result || "").startsWith("refused") || String(e.result || "").startsWith("failed");
+  const skip = new Set(["ts", "who", "action", "result"]);
+  const parts = Object.entries(e).filter(([k]) => !skip.has(k)).map(([k, v]) => {
+    const val = typeof v === "object" ? Object.entries(v).map(([a, b]) => `${a}: ${Array.isArray(b) ? b.join(", ") : b}`).join(" · ") : v;
+    return `<span class="hint">${esc(k)}:</span> ${esc(val)}`;
+  });
+  return `<tr class="${bad ? "logbad" : ""}"><td class="notr">${esc((e.ts || "").slice(11, 19))}</td><td class="notr">${esc(e.who || "")}</td>` +
+    `<td>${esc(e.action || "")}</td><td class="notr">${parts.join("<br>")}</td><td class="notr">${esc(e.result || "")}</td></tr>`;
+}
+async function loadLogs() {
+  const kind = $("logKind").value, day = $("logDay").value;
+  if (!day) return;
+  $("logOut").innerHTML = `<p class="hint">${tr("Loading…")}</p>`;
+  try {
+    const q = new URLSearchParams({ kind, day, q: $("logQ").value.trim(), errors: $("logErrors").checked ? "1" : "0" });
+    const r = await api("/api/logs?" + q);
+    if (!r.entries.length) { $("logOut").innerHTML = `<p class="hint">${tr("Nothing for this day and filter.")}</p>`; return; }
+    const more = r.truncated ? `<p class="hint">${tr("Only the newest entries are shown: use the filter, or download.")}</p>` : "";
+    if (kind === "activity") {
+      $("logOut").innerHTML = more + `<table class="logtable"><tr><th>${tr("Time")}</th><th>${tr("Who")}</th><th>${tr("What")}</th><th>${tr("Details")}</th><th>${tr("Result")}</th></tr>` +
+        r.entries.map(activityRow).join("") + "</table>";
+    } else {
+      $("logOut").innerHTML = more + `<pre class="log notr" style="max-height:600px">` + r.entries.map(e =>
+        /( ERROR | CRITICAL |Traceback)/.test(e) ? `<span class="logerr">${esc(e)}</span>` : esc(e)).join("\n") + "</pre>";
+    }
+  } catch (e) { $("logOut").innerHTML = ""; msg("logMsg", "bad", e.message); }
+}
+async function openLogs() { await loadLogDays(); await loadLogs(); }
 async function loadUsers() {
   try {
     const r = await api("/api/users");

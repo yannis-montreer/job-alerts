@@ -17,7 +17,7 @@ import sys
 
 import requests
 
-from . import db, finn, linkedin, profiles
+from . import db, finn, linkedin, logs, profiles
 from .texts import t
 
 log = logging.getLogger(__name__)
@@ -210,6 +210,11 @@ def _answer(cq: dict, bot, text: str = ""):
         log.info("Tap not acknowledged: %s", e)
 
 
+def _ad_label(con, uuid: str) -> str:
+    row = con.execute("SELECT title, employer FROM ads WHERE uuid=?", (uuid,)).fetchone()
+    return f"{row['title']} ({row['employer']})" if row else uuid
+
+
 def _profile_or_first(profile_id: str, bot):
     return profiles.get(profile_id) or (profiles.profiles_of(bot) or profiles.all_profiles())[0]
 
@@ -257,6 +262,9 @@ def collect_updates(con, wait: int = 0, bot=None) -> dict:
                     _answer(u["callback_query"], bot)
                 stats["ignored"] += 1
                 log.warning("Update %s ignored: sender not allowed", u["update_id"])
+                src = u.get("callback_query") or u.get("message") or {}
+                logs.audit("Telegram: message from someone else ignored", who="telegram", bot=bot.id,
+                           sender=str((src.get("from") or {}).get("id", "")))
                 continue
             if "callback_query" in u:
                 cq = u["callback_query"]
@@ -270,6 +278,9 @@ def collect_updates(con, wait: int = 0, bot=None) -> dict:
                             "telegram_update_id) VALUES(?,?,?,?,?,?)",
                             (profile.id, uuid, decision, db.now_iso(), bot.id, u["update_id"]))
                         stats["decisions"] += cur.rowcount
+                        if cur.rowcount:
+                            logs.audit(f"Telegram: {decision.capitalize()}", who=f"telegram ({profile.name or profile.id})",
+                                       bot=bot.id, profile=profile.id, ad=_ad_label(con, uuid))
                         to_ack.append((cq["message"]["chat"]["id"], cq["message"]["message_id"], uuid, decision, profile))
                         _answer(cq, bot, "✔ " + t("keep" if decision == "keep" else "reject"))
                     else:
@@ -285,6 +296,10 @@ def collect_updates(con, wait: int = 0, bot=None) -> dict:
                         "INSERT OR IGNORE INTO notes(profile_id, uuid, text, bot_id, telegram_update_id) VALUES(?,?,?,?,?)",
                         (row["profile_id"], row["uuid"], text, bot.id, u["update_id"]))
                     stats["notes"] += cur.rowcount
+                    if cur.rowcount:
+                        who = profiles.get(row["profile_id"])
+                        logs.audit("Telegram: reply (reason)", who=f"telegram ({(who.name if who else '') or row['profile_id']})", bot=bot.id,
+                                   profile=row["profile_id"], ad=_ad_label(con, row["uuid"]), text=text[:200])
                 else:
                     stats["ignored"] += 1
         con.commit()
