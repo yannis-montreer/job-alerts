@@ -483,5 +483,7 @@
   "Turn off the down alert? Also pause or delete the check on healthchecks.io, or it will report this computer as down.": "Désactiver l'alerte de panne ? Mets aussi le check en pause ou supprime-le sur healthchecks.io, sinon il signalera cet ordinateur comme en panne.",
   "Turned off.": "Désactivé.",
   "https://hc-ping.com/…": "https://hc-ping.com/…",
-  "healthchecks.io": "healthchecks.io"
+  "healthchecks.io": "healthchecks.io",
+  "Your ads come through the admin's bot. You can add your own bot instead.": "Tes annonces arrivent par le bot de l'admin. Tu peux ajouter ton propre bot à la place.",
+  "Through the admin's bot": "Par le bot de l'admin"
 }

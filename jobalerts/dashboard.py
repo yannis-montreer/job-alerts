@@ -511,12 +511,16 @@ def get_settings():
                   BOT_NAME=bot.name if bot else "")
     secrets_set = {k: bool(env.get(k)) for k in SECRET_KEYS}
     secrets_set["TELEGRAM_BOT_TOKEN"] = bool(bot and bot.token)
-    if is_user():  # only this user's profiles and bot, no machine settings
+    if is_user():  # only this user's profiles and own bot, no machine settings
         own = set(g.account["profiles"])
+        bot = _my_bot()
+        values.update(TELEGRAM_CHAT_ID=bot.chat_id if bot else "", BOT=bot.id if bot else "",
+                      BOT_NAME=bot.name if bot else "")
         return jsonify(
             ok=True, me=dict(role="user", username=g.account["username"]),
             values={k: values[k] for k in USER_VALUE_KEYS},
-            secrets_set={"TELEGRAM_BOT_TOKEN": secrets_set["TELEGRAM_BOT_TOKEN"]},
+            secrets_set={"TELEGRAM_BOT_TOKEN": bool(bot and bot.token)},
+            admin_bot=_admin_bot_for_user(),
             area=dict(groups=AREA_GROUPS, selected=sorted(munis & known), extra=sorted(munis - known),
                       counties=sorted(counties)),
             env_exists=True, profile=p.id,
@@ -541,9 +545,9 @@ def _user_settings(body: dict) -> dict:
     """What a user may change: their profile's settings, and a bot that is not set up yet
     (token, chat, name). Unchanged values of other fields are ignored; changed ones refused."""
     p = profiles.current()
-    bot = profiles.get_bot(p.bot)
+    bot = _my_bot()  # the admin's bot counts as none: the user adds their own (+ New bot)
     ready = bool(bot and bot.token and str(bot.chat_id).strip())
-    current = dict(PROFILE_NAME=p.name, BOT=p.bot, BOT_NAME=bot.name if bot else "",
+    current = dict(PROFILE_NAME=p.name, BOT=bot.id if bot else "", BOT_NAME=bot.name if bot else "",
                    TELEGRAM_CHAT_ID=str(bot.chat_id).strip() if bot else "")
     locked = "This bot is already set up: only the admin can change it"
     out = {}
@@ -721,8 +725,8 @@ def delete_profile():
 def create_bot():
     """A new bot entry for the selected profile; its token goes to .env (BOT_<ID>_TOKEN)."""
     name = str((request.get_json(force=True) or {}).get("name", "")).strip()[:40]
-    if is_user() and profiles.get_bot(profiles.current().bot):
-        raise UserError("This profile already has a bot: only the admin can change it")
+    if is_user() and _my_bot():
+        raise UserError("This profile already has your bot: only the admin can change it")
     data = profiles.load()
     bot = profiles.Bot(id=profiles.next_id("b", data["bots"]), name=name,
                        owner=g.account["id"] if is_user() else "")
@@ -736,6 +740,19 @@ def create_bot():
 
 def _bot():
     return profiles.get_bot(profiles.current().bot)
+
+
+def _my_bot():
+    """The profile's bot as this viewer may see it: a user sees only a bot of their own,
+    never one the admin runs (their ads may still come through it)."""
+    bot = _bot()
+    if is_user() and bot and bot.owner != g.account["id"]:
+        return None
+    return bot
+
+
+def _admin_bot_for_user() -> bool:
+    return bool(is_user() and _bot() and _my_bot() is None)
 
 
 def _listener_active() -> bool:
@@ -762,8 +779,8 @@ def status():
     if is_user():  # this user's profile only: nothing about the machine, the AI or other people
         return jsonify(
             ok=True,
-            telegram=dict(token=bool(_bot() and _bot().token), chat_id=bool(_bot() and str(_bot().chat_id).strip()),
-                          listener=_listener_active()),
+            telegram=dict(token=bool(_my_bot() and _my_bot().token), chat_id=bool(_my_bot() and str(_my_bot().chat_id).strip()),
+                          listener=bool(_my_bot()) and _listener_active(), admin_bot=_admin_bot_for_user()),
             profile=profile_state(), name=bool(profiles.current().candidate),
             current=dict(id=profiles.current().id, name=profiles.current().name or profiles.current().id,
                          issue=profile_issue(profiles.current())),
@@ -796,6 +813,8 @@ def status():
 @app.post("/api/telegram/detect")
 def telegram_detect():
     reload_settings()
+    if is_user() and not _my_bot():
+        raise UserError("Add your bot first (+ New bot)")
     me = telegram.api("getMe")
     chats = {}
     # Without an offset, getUpdates does not consume anything: the run still sees every click.
@@ -811,6 +830,8 @@ def telegram_detect():
 @app.post("/api/telegram/test")
 def telegram_test():
     reload_settings()
+    if is_user() and not _my_bot():
+        raise UserError("Add your bot first (+ New bot)")
     telegram.send_text("✅ Job alerts: test message from the dashboard. Telegram works.")
     return jsonify(ok=True)
 

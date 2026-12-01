@@ -503,3 +503,24 @@ def test_bot_overview_shows_owner_alerts_and_users(two_alerts, monkeypatch):
     assert not mine["admin"] and mine["owner"] == "kari" and not mine["notices"]
     assert [p["id"] for p in mine["profiles"]] == ["p2"] and mine["users"] == ["kari"] and r["no_bot"] == []
     assert [b.id for b in dashboard.notice_bots()] == ["b1"]  # never a user's bot
+
+
+def test_a_user_does_not_see_the_admins_bot_and_can_add_their_own(two_alerts, monkeypatch):
+    c = two_alerts
+    c.post("/api/settings", base_url=BASE, headers={**H, "X-Profile": "p2"}, json={"BOT": "b1"})  # admin: p2 uses b1
+    assert profiles.get("p2").bot == "b1"
+    s = c.get("/api/settings", base_url=REMOTE, headers=H).get_json()
+    assert s["bots"] == [] and s["admin_bot"] and s["values"]["BOT"] == "" and s["values"]["TELEGRAM_CHAT_ID"] == ""
+    assert not s["secrets_set"]["TELEGRAM_BOT_TOKEN"]
+    st = c.get("/api/status", base_url=REMOTE, headers=H).get_json()["telegram"]
+    assert st["admin_bot"] and not st["token"] and not st["chat_id"]
+    for path in ("/api/telegram/test", "/api/telegram/detect"):  # never through the admin's bot
+        assert c.post(path, base_url=REMOTE, headers=H, json={}).status_code == 400, path
+    for body in ({"TELEGRAM_BOT_TOKEN": "9:x"}, {"TELEGRAM_CHAT_ID": "5"}):
+        assert c.post("/api/settings", base_url=REMOTE, headers=H, json=body).status_code == 400, body
+    assert c.post("/api/bots", base_url=REMOTE, headers=H, json={"name": "Kari's bot"}).status_code == 200
+    mine = profiles.get_bot(profiles.get("p2").bot)
+    assert mine.id != "b1" and mine.owner == users.by_username("kari").id
+    s = c.get("/api/settings", base_url=REMOTE, headers=H).get_json()
+    assert [b["id"] for b in s["bots"]] == [mine.id] and not s["admin_bot"]
+    assert [b.id for b in dashboard.notice_bots()] == [b.id for b in profiles.admin_bots()] and mine.id not in [b.id for b in dashboard.notice_bots()]

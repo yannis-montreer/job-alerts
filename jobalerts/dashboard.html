@@ -798,7 +798,9 @@ async function loadSettings() {
   $("PROFILE_NAME").readOnly = IS_USER;
   if (IS_USER) {
     const bot = settings.bots[0], token = settings.secrets_set.TELEGRAM_BOT_TOKEN, chat = settings.values.TELEGRAM_CHAT_ID;
-    $("botMine").textContent = bot ? tr("Bot: {name}", { name: bot.name || bot.id }) : tr("This profile has no Telegram bot yet: add yours.");
+    $("botMine").textContent = bot ? tr("Bot: {name}", { name: bot.name || bot.id })
+      : settings.admin_bot ? tr("Your ads come through the admin's bot. You can add your own bot instead.")
+      : tr("This profile has no Telegram bot yet: add yours.");
     $("newBotBtn").hidden = !!bot;
     $("tgCard1").hidden = !bot || token;
     $("tgCard2").hidden = !bot || !!chat;
@@ -1171,7 +1173,7 @@ async function refreshStatus() {
 }
 
 function renderUserOverview(s) {
-  const tg = s.telegram.token && s.telegram.chat_id ? ["ok", tr("Set up")] : s.telegram.token ? ["warn", tr("Token saved, chat id missing")] : ["bad", tr("Not set up")];
+  const tg = s.telegram.admin_bot ? ["ok", tr("Through the admin's bot")] : s.telegram.token && s.telegram.chat_id ? ["ok", tr("Set up")] : s.telegram.token ? ["warn", tr("Token saved, chat id missing")] : ["bad", tr("Not set up")];
   const prof = !s.profile.exists ? ["bad", tr("Missing")] : s.profile.is_template ? ["warn", tr("Still the template")] : ["ok", tr("Filled in")];
   const mine = s.schedule && s.schedule.profiles.find(x => x.id === PROFILE);
   const sched = mine && mine.scheduled ? ["ok", tr("Messages every day at {time}, next {next}", { time: esc(mine.time), next: esc(mine.next) })] : ["warn", tr("No scheduled run")];

@@ -180,8 +180,10 @@ on the computer itself the dashboard is always the admin's. The **Users** page c
 each one alerts (profiles). A user sees only those profiles and changes only what concerns them:
 preferences, profile text, CV, area, scores, Telegram language, message time, a full run of their
 own profile, their history, and their password (*My account*). A password set by the admin (new account or
-reset) must be replaced by the user at their next login before anything else opens. They can add a Telegram bot to a
-profile that has none; once its token and chat are saved, only the admin can change or remove it.
+reset) must be replaced by the user at their next login before anything else opens. They can add their own Telegram bot
+to a profile that has none, or that uses one of the admin's bots (they never see the admin's bots; their
+ads come through it until theirs is added). Once its token and chat are saved, only the admin can
+change or remove it.
 Sources, Gmail, the AI, the schedule of the background tasks, other profiles and the run log stay
 the admin's. Every login, the admin's or a user's, is reported on the admin's Telegram.
 
