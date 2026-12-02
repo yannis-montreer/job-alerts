@@ -382,10 +382,43 @@ def test_remote_logins_and_lockouts_are_reported(remote, monkeypatch):
     assert r.status_code == 302, r.data[:300]
     assert len(ALERTS) == 1 and "admin logged in from 203.0.113.7" in ALERTS[0]
     for _ in range(5):
-        remote.post("/login", base_url=REMOTE, data={"password": "nope nope"})
-    assert len(ALERTS) == 2 and "5 wrong passwords" in ALERTS[1]
+        remote.post("/login", base_url=REMOTE, data={"password": "nope nope"},
+                    headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"})
+    fails = ALERTS[1:]
+    assert len(fails) == 5 and all("wrong password for \"admin\"" in a and "iPhone" in a for a in fails[:4])
+    assert "(1 of 5)" in fails[0] and "(4 of 5)" in fails[3] and "5 wrong passwords" in fails[4]
+    remote.post("/login", base_url=REMOTE, data={"password": "again"})
+    remote.post("/login", base_url=REMOTE, data={"password": "and again"})
+    assert len(ALERTS) == 7 and "while paused" in ALERTS[6]  # once per pause, not for every try
     r = remote.get("/login", base_url=REMOTE)
     assert r.headers["Strict-Transport-Security"].startswith("max-age=")
+
+
+def test_failed_logins_can_be_notified_only_when_repeated(remote, monkeypatch):
+    ALERTS = []
+    monkeypatch.setattr(dashboard, "alert_owner", ALERTS.append)
+    remote.post("/api/remote", base_url=BASE, headers=H, json={"password": "correct horse"})
+    assert remote.get("/api/remote", base_url=BASE, headers=H).get_json()["login_alerts"] == "all"
+    r = remote.post("/api/remote", base_url=BASE, headers=H, json={"login_alerts": "success"})
+    assert r.get_json()["login_alerts"] == "success" and "no longer notified" in ALERTS[-1]
+    assert remote.post("/api/remote", base_url=BASE, headers=H, json={"login_alerts": "everything"}).status_code == 400
+    ALERTS.clear()
+    for _ in range(4):
+        remote.post("/login", base_url=REMOTE, data={"password": "nope nope"})
+    assert ALERTS == []
+    remote.post("/login", base_url=REMOTE, data={"password": "nope nope"})
+    assert len(ALERTS) == 1 and "5 wrong passwords" in ALERTS[0]
+
+
+def test_an_unknown_name_is_not_repeated_and_an_attack_does_not_flood(remote, monkeypatch):
+    ALERTS = []
+    monkeypatch.setattr(dashboard, "alert_owner", ALERTS.append)
+    remote.post("/api/remote", base_url=BASE, headers=H, json={"password": "correct horse"})
+    remote.post("/login", base_url=REMOTE, data={"username": "MySecretPass99", "password": "x"})
+    assert len(ALERTS) == 1 and "an unknown name" in ALERTS[0] and "mysecretpass99" not in ALERTS[0].lower()
+    for i in range(30):  # many names: at most 10 failure alerts, then one warning
+        remote.post("/login", base_url=REMOTE, data={"username": f"bot{i}", "password": "x"})
+    assert len(ALERTS) == dashboard.FAIL_ALERTS_MAX + 1 and "probably an attack" in ALERTS[-1]
 
 
 @pytest.fixture

@@ -57,7 +57,7 @@ def isolated_preferences(tmp_path, monkeypatch):
     from jobalerts import triage
     monkeypatch.setattr(triage, "claude_json", _no_ai)  # never a real AI call (tests patch what they need)
     monkeypatch.delenv("MIDDLEMAN_SITES", raising=False)
-    for k in ("DASHBOARD_TOTP_SECRET", "DASHBOARD_TOTP_RECOVERY"):
+    for k in ("DASHBOARD_TOTP_SECRET", "DASHBOARD_TOTP_RECOVERY", "DASHBOARD_LOGIN_ALERTS"):
         monkeypatch.delenv(k, raising=False)
 
 
@@ -80,6 +80,8 @@ def no_windows_tasks(monkeypatch):
     monkeypatch.setattr(dashboard, "powershell", blocked)
     monkeypatch.setattr(dashboard, "list_tasks", lambda: [])
     monkeypatch.setattr(dashboard, "alert_owner", lambda text: None)  # never a real Telegram message
+    monkeypatch.setattr(dashboard, "_login_failures", {})
+    monkeypatch.setattr(dashboard, "_fail_alerts", {"times": [], "muted": False, "paused": {}})
     monkeypatch.setattr(dashboard, "reload_settings", lambda: None)  # would load the real .env into the tests
 
 

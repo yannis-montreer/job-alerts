@@ -743,6 +743,14 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <div class="msg" id="totpMsg"></div>
   </div>
   <div class="card">
+    <h3>Login notifications</h3>
+    <p class="hint">Sent to the admin's Telegram, with the address and the kind of device that tried. On this computer no password is asked, so nothing is sent.</p>
+    <label><input type="radio" name="loginAlerts" value="all" onchange="saveLoginAlerts()"> Every attempt: successful logins and each wrong password or code</label>
+    <label><input type="radio" name="loginAlerts" value="success" onchange="saveLoginAlerts()"> Successful logins, and 5 wrong tries in a row</label>
+    <p class="hint">During an attack, at most 10 failed attempts are sent per 10 minutes, then one warning; all of them are in Logs, Activity. A name that is not an account is shown as "an unknown name": it may be a password typed in the wrong box.</p>
+    <div class="msg" id="loginAlertsMsg"></div>
+  </div>
+  <div class="card">
     <h3>3. Share it on Tailscale</h3>
     <p class="hint">Runs Tailscale Serve for the dashboard's port: private to your Tailscale devices.</p>
     <p class="hint">Public access without the Tailscale app is possible with Tailscale Funnel (port 10000). Then anyone can reach the login page and the password is the only lock: use a long one. Each login and each lock-out is reported on Telegram. To stop it: tailscale funnel --https=10000 off</p>
@@ -1616,6 +1624,7 @@ async function loadRemote() {
   try { remoteData = await api("/api/remote"); } catch (e) { $("remoteChecks").innerHTML = li("bad", tr("Phone access"), esc(e.message)); return; }
   const r = remoteData;
   renderTotp(r);
+  document.querySelectorAll('input[name="loginAlerts"]').forEach(x => { x.checked = x.value === r.login_alerts; });
   if (!$("remoteHost").value) $("remoteHost").value = r.host || r.suggested_host || "";
   $("remotePwState").textContent = r.password_set ? tr("(saved)") : tr("(not set)");
   $("remoteUrl").textContent = r.url || tr("(save the Tailscale address first)");
@@ -1656,6 +1665,11 @@ async function saveRemote() {
       loadRemote();
     } catch (e) { msg("remoteMsg", "bad", e.message); }
   });
+}
+async function saveLoginAlerts() {
+  const mode = (document.querySelector('input[name="loginAlerts"]:checked') || {}).value;
+  try { await api("/api/remote", { login_alerts: mode }); msg("loginAlertsMsg", "ok", tr("Saved.")); }
+  catch (e) { msg("loginAlertsMsg", "bad", e.message); loadRemote(); }
 }
 async function startService() {
   const btn = event.target;

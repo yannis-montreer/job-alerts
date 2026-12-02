@@ -90,8 +90,11 @@ def test_five_wrong_codes_pause_and_alert(admin_phone):
     c = admin_phone
     secret, _ = _turn_on(c)
     c.post("/login", base_url=REMOTE, data={"password": "correct horse"})
+    assert "right admin password" in c.alerts[-1] and "waiting for the authenticator code" in c.alerts[-1]
     wrong = "111111" if _now_code(secret) != "111111" else "222222"
-    for _ in range(5):
+    c.post("/login", base_url=REMOTE, data={"code": wrong})
+    assert "wrong authenticator code" in c.alerts[-1] and "(1 of 5)" in c.alerts[-1]
+    for _ in range(4):
         c.post("/login", base_url=REMOTE, data={"code": wrong})
     assert "5 wrong authenticator codes" in c.alerts[-1]
     assert c.post("/login", base_url=REMOTE, data={"code": _now_code(secret)}).status_code == 429

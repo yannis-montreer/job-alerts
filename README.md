@@ -179,6 +179,14 @@ If [Tailscale](https://tailscale.com/) runs on this computer and on your phone, 
    code is asked, so you can always turn it off there. Turning it on or off logs the admin's other
    phones out. The secret is in `.env` (`DASHBOARD_TOTP_SECRET`); the recovery codes are stored
    only as hashes. User accounts are not affected.
+6. **Login notifications:** *Phone access → Login notifications*. By default every remote attempt
+   goes to the admin's Telegram, with the address, the kind of device (iPhone, Android, Windows,
+   a script...) and the time: each login, each wrong password or code ("2 of 5"), a right admin
+   password waiting for its code, and tries while logins are paused. At most 10 failures are sent
+   per 10 minutes, then one "probably an attack" warning; every attempt stays in *Logs → Activity*.
+   A name that is not an account is shown as "an unknown name" (it may be a password typed in the
+   wrong box). The other choice sends only logins and 5 wrong tries in a row
+   (`DASHBOARD_LOGIN_ALERTS=success`).
 
 **Restart notice.** `setup_boot_notice.ps1` (run once; it asks for administrator rights) creates
 the task `<Prefix>-BootNotice`, which runs at every Windows startup **before anyone logs in** and

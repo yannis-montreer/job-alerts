@@ -592,5 +592,10 @@
   "The authenticator is on: the phone will ask for a code at the next login.": "L'authentificateur est activé : le téléphone demandera un code à la prochaine connexion.",
   "New recovery codes: the old ones no longer work.": "Nouveaux codes de secours : les anciens ne marchent plus.",
   "Turn the authenticator off? The password alone will open the admin dashboard.": "Désactiver l'authentificateur ? Le mot de passe seul ouvrira le tableau de bord admin.",
-  "The authenticator is off.": "L'authentificateur est désactivé."
+  "The authenticator is off.": "L'authentificateur est désactivé.",
+  "Login notifications": "Notifications de connexion",
+  "Sent to the admin's Telegram, with the address and the kind of device that tried. On this computer no password is asked, so nothing is sent.": "Envoyées sur le Telegram de l'admin, avec l'adresse et le type d'appareil. Sur cet ordinateur aucun mot de passe n'est demandé, donc rien n'est envoyé.",
+  "Every attempt: successful logins and each wrong password or code": "Chaque tentative : connexions réussies et chaque mauvais mot de passe ou code",
+  "Successful logins, and 5 wrong tries in a row": "Connexions réussies, et 5 essais ratés de suite",
+  "During an attack, at most 10 failed attempts are sent per 10 minutes, then one warning; all of them are in Logs, Activity. A name that is not an account is shown as \"an unknown name\": it may be a password typed in the wrong box.": "Pendant une attaque, 10 échecs au plus sont envoyés par 10 minutes, puis un seul avertissement ; tous sont dans Journaux, Activité. Un nom qui n'est pas un compte est affiché « an unknown name » : ce peut être un mot de passe tapé dans la mauvaise case."
 }

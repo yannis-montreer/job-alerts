@@ -86,6 +86,9 @@ TOKEN = secrets.token_urlsafe(24)
 _login_failures: dict[str, list[float]] = {}  # username -> times of wrong passwords
 _totp = {"last_step": -1, "pending": None, "pending_at": 0.0}  # last code used; secret being set up
 CODE_STEP_S = 300  # after the password, the authenticator code must come within 5 minutes
+LOGIN_ALERTS_KEY = "DASHBOARD_LOGIN_ALERTS"  # "all" (default): every attempt; "success": logins and repeated failures only
+FAIL_ALERTS_MAX = 10  # failed-attempt alerts per 10 minutes, then one "muted" notice (an attack must not flood Telegram)
+_fail_alerts: dict = {"times": [], "muted": False, "paused": {}}
 PORT = DEFAULT_PORT
 _run = {"proc": None, "mode": None, "started": None}
 
@@ -331,6 +334,45 @@ def alert_owner(text: str):
         except Exception:
             pass
     threading.Thread(target=send, daemon=True).start()
+
+
+def login_alerts() -> str:
+    return "success" if _setting(LOGIN_ALERTS_KEY).lower() == "success" else "all"
+
+
+def _device() -> str:
+    """A short description of the browser that tried, from its User-Agent (no outside lookup)."""
+    ua = request.headers.get("User-Agent", "")
+    for key, label in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+                       ("Macintosh", "Mac"), ("Linux", "Linux"), ("curl", "curl (a script)"), ("python", "Python (a script)")):
+        if key.lower() in ua.lower():
+            return label
+    return "".join(ch for ch in ua[:40] if ch.isprintable()) or "no browser name"
+
+
+def _where() -> str:
+    return f"from {_client()}, {_device()}, {datetime.now():%d.%m %H:%M:%S}"
+
+
+def alert_attempt(text: str):
+    """A failed login attempt on Telegram, when every attempt is notified; at most FAIL_ALERTS_MAX
+    per 10 minutes, then one notice that the rest are muted (they still go to the activity log)."""
+    if login_alerts() != "all":
+        return
+    now = time.time()
+    a = _fail_alerts
+    a["times"] = [t for t in a["times"] if now - t < 600]
+    if not a["times"]:
+        a["muted"] = False
+    if len(a["times"]) >= FAIL_ALERTS_MAX:
+        if not a["muted"]:
+            a["muted"] = True
+            alert_owner(f"🚨 Dashboard: more than {FAIL_ALERTS_MAX} failed logins in 10 minutes: probably an attack. "
+                        "The next ones are not sent here for 10 minutes (they are in Logs → Activity). "
+                        "Logins are paused after 5 wrong tries per name. To shut the door now, turn the public access off.")
+        return
+    a["times"].append(now)
+    alert_owner(text)
 
 
 def _client() -> str:
@@ -1016,7 +1058,7 @@ def _admin_logged_in(how: str = ""):
     session.permanent = True
     session["uid"] = users.ADMIN
     session["auth"] = _admin_fingerprint(password_hash())
-    alert_owner(f"🔐 Dashboard: admin logged in{how} from {_client()} ({datetime.now():%d.%m %H:%M}). "
+    alert_owner(f"🔐 Dashboard: admin logged in{how} {_where()}. "
                 "Not expected? Change that password, or turn the public access off.")
     return redirect("/")
 
@@ -1048,6 +1090,9 @@ def _login_code(tx: dict, fails: list, now: float):
             return _admin_logged_in(f" WITH A RECOVERY CODE ({left} left)")
         return _admin_logged_in()
     fails.append(now)
+    if len(fails) < 5:
+        alert_attempt(f"❌ Dashboard: wrong authenticator code for the admin {_where()} ({len(fails)} of 5). "
+                      "The password was right: if this is not you, change it.")
     if len(fails) == 5:
         alert_owner(f"⚠️ Dashboard: 5 wrong authenticator codes for the admin in 10 minutes (last from {_client()}). "
                     "The password was right: change it. Logins for the admin are paused for 10 minutes.")
@@ -1069,6 +1114,11 @@ def login():
         _login_failures[k] = [x for x in _login_failures[k] if now - x < 600]
     fails = _login_failures.setdefault(name, [])
     if len(fails) >= 5 or sum(map(len, _login_failures.values())) >= 20:
+        paused = _fail_alerts["paused"]
+        key = name if len(fails) >= 5 else "*"
+        if now - paused.get(key, 0) > 600:  # once per pause: someone keeps trying while logins are paused
+            paused[key] = now
+            alert_attempt(f"⛔ Dashboard: login tried while paused ({_shown_name(name)}) {_where()}.")
         return (_code_page if code_step else _login_page)(tx["wait"], 429)
     if code_step:
         return _login_code(tx, fails, now)
@@ -1083,6 +1133,8 @@ def login():
         if not u:
             check_password_hash(generate_password_hash("x"), password)  # same delay as a real check
     if ok and uid == users.ADMIN and totp_secret():
+        if login_alerts() == "all":
+            alert_owner(f"🔑 Dashboard: right admin password {_where()}; waiting for the authenticator code.")
         session.clear()  # not logged in yet: the authenticator code comes next
         session["pending_admin"], session["pending_at"], session["pending_fp"] = True, now, _fingerprint(h)
         return redirect("/login")
@@ -1092,15 +1144,24 @@ def login():
         session.permanent = True
         session["uid"] = uid
         session["auth"] = _admin_fingerprint(h) if uid == users.ADMIN else _fingerprint(h)
-        alert_owner(f"🔐 Dashboard: {name} logged in from {_client()} ({datetime.now():%d.%m %H:%M}). "
+        alert_owner(f"🔐 Dashboard: {name} logged in {_where()}. "
                     "Not expected? Change that password, or turn the public access off.")
         return redirect("/")
     fails.append(now)
+    if len(fails) < 5:
+        alert_attempt(f"❌ Dashboard: wrong password for {_shown_name(name)} {_where()} ({len(fails)} of 5).")
     if len(fails) == 5:
-        alert_owner(f"⚠️ Dashboard: 5 wrong passwords for \"{name}\" in 10 minutes (last from {_client()}). "
+        alert_owner(f"⚠️ Dashboard: 5 wrong passwords for {_shown_name(name)} in 10 minutes (last from {_client()}). "
                     "Logins for this name are paused for 10 minutes.")
     time.sleep(1)
     return _login_page(tx["wrong"] if password_hash() else "", 401)
+
+
+def _shown_name(name: str) -> str:
+    """A known account's name; an unknown one is not repeated (it may be a password typed in the wrong box)."""
+    if name == users.ADMIN or users.by_username(name):
+        return f'"{name}"'
+    return "an unknown name"
 
 
 @app.get("/logout")
@@ -1133,7 +1194,8 @@ def remote_state() -> dict:
     host = remote_host()
     return dict(host=host, password_set=bool(password_hash()), port=service_port(), service=service_running(),
                 url=f"https://{host}:{service_port()}/" if host else "",
-                totp=bool(totp_secret()), recovery_left=totp.recovery_left(_setting("DASHBOARD_TOTP_RECOVERY")))
+                totp=bool(totp_secret()), recovery_left=totp.recovery_left(_setting("DASHBOARD_TOTP_RECOVERY")),
+                login_alerts=login_alerts())
 
 
 def _keep_this_device():
@@ -1225,6 +1287,18 @@ def save_remote():
         if len(pw) < MIN_PASSWORD:
             raise UserError("The password needs at least 12 characters")
         updates["DASHBOARD_PASSWORD_HASH"] = base64.urlsafe_b64encode(generate_password_hash(pw).encode()).decode()
+    if "login_alerts" in body:
+        mode = str(body["login_alerts"])
+        if mode not in ("all", "success"):
+            raise UserError("Unknown choice for login notifications")
+        if mode != login_alerts():
+            updates[LOGIN_ALERTS_KEY] = mode
+            where = "this computer" if is_local() else _client()
+            alert_owner("🔔 Dashboard: every login attempt, right or wrong, is now notified here." if mode == "all" else
+                        f"🔕 Dashboard: failed logins are no longer notified one by one (changed from {where}). "
+                        "Successful logins and 5 wrong tries in a row still are.")
+        elif len(body) == 1:
+            return jsonify(ok=True, **remote_state())
     if not updates:
         raise UserError("Nothing to save")
     write_env(updates)
