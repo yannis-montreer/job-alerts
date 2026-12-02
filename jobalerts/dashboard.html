@@ -179,7 +179,7 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
   <a href="#history">History</a>
   <a href="#phone" class="adminonly">Phone access</a>
   <a href="#users" class="adminonly">Users</a>
-  <a href="#logs" class="adminonly">Logs</a>
+  <a href="#logs" class="adminonly">Logs and backup</a>
   <a href="#account" class="useronly">My account</a>
   <a href="/logout" id="logoutLink" hidden>Log out</a>
 </nav>
@@ -203,7 +203,7 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <a href="#schedule"><span class="ic notr">⏰</span><span>Schedule<span class="sub">Time of the daily message</span></span></a>
     <a href="#phone" class="adminonly"><span class="ic notr">📱</span><span>Phone access<span class="sub">Tailscale, password, home screen</span></span></a>
     <a href="#users" class="adminonly"><span class="ic notr">👥</span><span>Users<span class="sub">Accounts and their alerts</span></span></a>
-    <a href="#logs" class="adminonly"><span class="ic notr">🧾</span><span>Logs<span class="sub">Who did what, errors, download</span></span></a>
+    <a href="#logs" class="adminonly"><span class="ic notr">🧾</span><span>Logs and backup<span class="sub">Who did what, errors, nightly backup</span></span></a>
     <a href="#account" class="useronly"><span class="ic notr">🔑</span><span>My account<span class="sub">Password</span></span></a>
     <a href="/logout" id="menuLogout" class="phoneonly" hidden><span class="ic notr">🚪</span><span>Log out</span></a>
   </div>
@@ -605,7 +605,20 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
 </section>
 
 <section id="logs">
-  <h2>Logs</h2>
+  <h2>Logs and backup</h2>
+  <div class="card">
+    <h3>Backup</h3>
+    <p class="hint">Every night after 03:00 (or as soon as the computer is on after that), everything personal is copied into one zip: the database, profiles, CVs, application documents, users and settings. The last 7 nights are kept. The zip is not encrypted: it contains the tokens and passwords, so keep the drive safe.</p>
+    <div id="backupState" class="notr">…</div>
+    <label for="backupFolder">Folder <span class="hint">on a USB stick or another drive</span></label>
+    <input type="text" id="backupFolder" placeholder="D:\job-alerts-backups">
+    <div class="row">
+      <button class="primary" onclick="backupNow()">Back up now</button>
+      <button onclick="saveBackupFolder()">Save the folder</button>
+    </div>
+    <div class="msg" id="backupMsg"></div>
+    <p class="hint" style="margin-top:12px">If a backup fails (stick unplugged, full), you get a Telegram message, once a day. To restore, read RESTORE.txt inside the zip.</p>
+  </div>
   <p class="lead">What happened, day by day, kept 90 days. Activity is who did what; the other logs are the tool's own notes, for troubleshooting.</p>
   <div class="card">
     <div class="grid2">
@@ -1384,6 +1397,33 @@ async function renderAddedBot() {
   document.querySelector(`#botCards [data-bot="${addedBot}"]`)?.remove();  // shown here, not twice
   $("addBotCard").innerHTML = botCard(b);
 }
+// ---------- Backup (admin) ----------
+async function loadBackup() {
+  try {
+    const r = await api("/api/backup");
+    $("backupFolder").value = r.folder;
+    const last = r.last ? r.last.replace("T", " ").slice(0, 16) : tr("never");
+    $("backupState").innerHTML = `<p><span class="dot ${r.drive_ok ? (r.backups.length ? "ok" : "warn") : "bad"}" style="display:inline-block"></span> ` +
+      (r.drive_ok ? tr("Last backup: {when}", { when: esc(last) }) : tr("Drive not found: plug the USB stick in.")) + "</p>" +
+      (r.backups.length ? `<p class="hint">${r.backups.map(b => `${esc(b.name)} (${Math.max(1, Math.round(b.size / 1048576))} MB)`).join("<br>")}</p>` : "");
+  } catch (e) { $("backupState").textContent = e.message; }
+}
+async function backupNow() {
+  const btn = event.target;
+  await busy(btn, async () => {
+    msg("backupMsg", "info", tr("Backing up…"));
+    try {
+      const r = await api("/api/backup", { folder: $("backupFolder").value.trim() });
+      msg("backupMsg", "ok", tr("Saved: {file} ({files} files, {mb} MB).", { file: r.file, files: r.files, mb: Math.max(1, Math.round(r.size / 1048576)) }));
+      loadBackup();
+    } catch (e) { msg("backupMsg", "bad", e.message); loadBackup(); }
+  });
+}
+async function saveBackupFolder() {
+  try { await api("/api/backup", { folder: $("backupFolder").value.trim(), run: false }); msg("backupMsg", "ok", tr("Folder saved.")); loadBackup(); }
+  catch (e) { msg("backupMsg", "bad", e.message); }
+}
+
 // ---------- Logs (admin) ----------
 async function loadLogDays() {
   try {
@@ -1423,7 +1463,7 @@ async function loadLogs() {
     }
   } catch (e) { $("logOut").innerHTML = ""; msg("logMsg", "bad", e.message); }
 }
-async function openLogs() { await loadLogDays(); await loadLogs(); }
+async function openLogs() { loadBackup(); await loadLogDays(); await loadLogs(); }
 async function loadUsers() {
   try {
     const r = await api("/api/users");

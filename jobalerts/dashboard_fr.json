@@ -551,5 +551,20 @@
   "Who": "Qui",
   "What": "Quoi",
   "Details": "Détails",
-  "Result": "Résultat"
+  "Result": "Résultat",
+  "Logs and backup": "Journaux et sauvegarde",
+  "Who did what, errors, nightly backup": "Qui a fait quoi, erreurs, sauvegarde nocturne",
+  "Backup": "Sauvegarde",
+  "Every night after 03:00 (or as soon as the computer is on after that), everything personal is copied into one zip: the database, profiles, CVs, application documents, users and settings. The last 7 nights are kept. The zip is not encrypted: it contains the tokens and passwords, so keep the drive safe.": "Chaque nuit après 03:00 (ou dès que l'ordinateur est allumé ensuite), tout ce qui est personnel est copié dans un zip : la base de données, les profils, les CV, les documents de candidature, les utilisateurs et les réglages. Les 7 dernières nuits sont gardées. Le zip n'est pas chiffré : il contient les tokens et mots de passe, garde la clé en lieu sûr.",
+  "Folder": "Dossier",
+  "on a USB stick or another drive": "sur une clé USB ou un autre disque",
+  "Back up now": "Sauvegarder maintenant",
+  "Save the folder": "Enregistrer le dossier",
+  "If a backup fails (stick unplugged, full), you get a Telegram message, once a day. To restore, read RESTORE.txt inside the zip.": "Si une sauvegarde échoue (clé débranchée, pleine), tu reçois un message Telegram, une fois par jour. Pour restaurer, lis RESTORE.txt dans le zip.",
+  "Last backup: {when}": "Dernière sauvegarde : {when}",
+  "Drive not found: plug the USB stick in.": "Disque introuvable : branche la clé USB.",
+  "Backing up…": "Sauvegarde en cours…",
+  "Saved: {file} ({files} files, {mb} MB).": "Enregistré : {file} ({files} fichiers, {mb} Mo).",
+  "Folder saved.": "Dossier enregistré.",
+  "D:\\job-alerts-backups": "D:\\job-alerts-backups"
 }

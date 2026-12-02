@@ -1590,6 +1590,40 @@ def bots_test():
     return jsonify(ok=True)
 
 
+@app.get("/api/backup")
+def backup_state():
+    from . import backup
+    con = db.connect()
+    try:
+        last = db.get_meta(con, "backup_last")
+    finally:
+        con.close()
+    return jsonify(ok=True, last=last, **backup.state())
+
+
+@app.post("/api/backup")
+def backup_now():
+    """Back up now (the nightly one runs by itself); optionally a new folder first."""
+    from . import backup
+    body = request.get_json(force=True) or {}
+    if "folder" in body:
+        f = str(body["folder"]).strip()
+        if f and not re.fullmatch(r"[A-Za-z]:\\[^<>\"|?*]*", f):
+            raise UserError("Give a folder such as D:\\job-alerts-backups")
+        write_env({backup.KEY: f})
+        g.audit_note = f"folder: {f or backup.DEFAULT_DIR}"
+    if body.get("run", True) is False:
+        return jsonify(ok=True)
+    con = db.connect()
+    try:
+        r = backup.run(con, who=(getattr(g, "account", None) or {}).get("username", "admin"))
+    except Exception as e:
+        raise UserError(str(e)[:300]) from None
+    finally:
+        con.close()
+    return jsonify(ok=True, **r)
+
+
 @app.get("/api/logs/days")
 def logs_days():
     return jsonify(ok=True, days=logs.days(), keep=logs.KEEP_DAYS)

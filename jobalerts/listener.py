@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import claude_auth, db, heartbeat, kit, logs, profiles, telegram
+from . import backup, claude_auth, db, heartbeat, kit, logs, profiles, telegram
 
 log = logging.getLogger(__name__)
 WAIT_S = 50              # long-polling wait per request
@@ -99,6 +99,11 @@ class Listener:
                     claude_auth.check_expiry(con)
                 except Exception as e:
                     log.warning("Claude login check: %s", str(e)[:200])
+            if backup.due(con):  # once a day after 03:00 (retried every 30 minutes on failure)
+                try:
+                    backup.run(con)
+                except Exception:
+                    pass  # logged and sent to the admin by backup.run
             for p in profiles.all_profiles():
                 try:
                     with profiles.use(p):

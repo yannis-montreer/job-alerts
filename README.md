@@ -179,6 +179,14 @@ only show as "changed"), logins, Telegram clicks and replies, and runs. The admi
 happens 5 times in 30 minutes in the always-on part, the admin gets one Telegram message about it (at most
 once a day per error).
 
+**Backup.** Every night after 03:00 (or as soon as the computer is on after that), the always-on dashboard
+zips everything personal into `BACKUP_DIR` (default `D:\job-alerts-backups`, e.g. a USB stick): a consistent
+copy of the database, profiles, CVs, application documents, users, preferences and `.env`. The last 7 nights
+are kept; only files named `job-alerts-<day>.zip` are ever deleted there. The zip is **not encrypted** (it
+holds the tokens and passwords): keep the drive safe. A failed backup (drive missing, full) is sent to the
+admin's Telegram once a day and retried every 30 minutes. The **Logs and backup** page shows the backups, has
+**Back up now** and the folder setting; `RESTORE.txt` inside each zip explains how to restore.
+
 **Down alert.** The always-on dashboard pings an outside monitor (`HEARTBEAT_URL`, e.g. a free
 Healthchecks.io check with period 5 min and grace 10 min) every 5 minutes; when the pings stop
 (power cut, frozen computer, no internet, Windows waiting for a login), the monitor alerts you
