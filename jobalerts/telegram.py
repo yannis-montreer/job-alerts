@@ -17,7 +17,7 @@ import sys
 
 import requests
 
-from . import db, finn, linkedin, logs, profiles
+from . import applylink, db, finn, linkedin, logs, profiles
 from .texts import t
 
 log = logging.getLogger(__name__)
@@ -92,6 +92,8 @@ def format_offer(ad) -> str:
         lines.append(t("limited", source=SOURCE_NAMES[ad["source"]]))
     lines += ["", e(ad["summary"] or ""), "",
               f'<a href="{e(ad["url"] or "", quote=True)}">{e(t("see_ad"))}</a>']
+    if ad["employer"]:
+        lines[-1] += f' · <a href="{e(applylink.search_url(ad), quote=True)}">{e(t("search_company"))}</a>'
     return "\n".join(lines)
 
 

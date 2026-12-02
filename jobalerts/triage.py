@@ -25,6 +25,7 @@ GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 MAX_DESC_CHARS = 2500
 MAX_EXAMPLES = 25  # per category (kept / rejected / comments)
 TIMEOUT_S = 600
+NEVER_FETCH_DOMAINS = ("linkedin.com", "www.linkedin.com", "no.linkedin.com", "finn.no", "www.finn.no")
 
 SCHEMA = {
     "type": "object",
@@ -119,17 +120,20 @@ def call_claude(prompt: str) -> list[dict]:
     return claude_json(prompt, SCHEMA)["results"]
 
 
-def claude_json(prompt: str, schema: dict, pdf=None) -> dict:
+def claude_json(prompt: str, schema: dict, pdf=None, web: bool = False, timeout: int | None = None) -> dict:
     """One claude -p call that returns an object matching the JSON schema.
-    pdf: a PDF file the AI may look at (read-only Read tool, in a folder holding only that file)."""
+    pdf: a PDF file the AI may look at (read-only Read tool, in a folder holding only that file).
+    web: allow web search and page reading (never linkedin.com or finn.no pages), no file access."""
     if not CLAUDE_EXE.exists():
         raise RuntimeError(f"claude.exe not found: {CLAUDE_EXE}")
     cmd = [
         str(CLAUDE_EXE), "-p",
         "--output-format", "json",
         "--json-schema", json.dumps(schema),
-        "--tools", "Read" if pdf else "",
+        "--tools", "Read" if pdf else ("WebSearch,WebFetch" if web else ""),
         *(["--allowedTools", "Read"] if pdf else []),
+        *(["--allowedTools", "WebSearch,WebFetch", "--disallowedTools",
+           ",".join(f"WebFetch(domain:{d})" for d in NEVER_FETCH_DOMAINS)] if web and not pdf else []),
         "--no-session-persistence",
         "--disable-slash-commands",
     ]
@@ -147,7 +151,7 @@ def claude_json(prompt: str, schema: dict, pdf=None) -> dict:
     workdir.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
         cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
-        timeout=TIMEOUT_S, env=env, cwd=str(workdir),
+        timeout=timeout or TIMEOUT_S, env=env, cwd=str(workdir),
     )
     if proc.returncode != 0:
         raise RuntimeError(f"claude -p failed (code {proc.returncode}): {(proc.stdout + proc.stderr).strip()[:500]}")

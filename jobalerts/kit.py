@@ -9,7 +9,7 @@ import html
 import json
 import logging
 
-from . import claude_auth, cvdocs, db, preferences, profiles, telegram, triage
+from . import applylink, claude_auth, cvdocs, db, preferences, profiles, telegram, triage
 from .texts import language_name, t
 
 log = logging.getLogger(__name__)
@@ -75,7 +75,7 @@ def pending(con) -> list:
     ).fetchall()
 
 
-def build_prompt(ad) -> str:
+def build_prompt(ad, direct_url: str = "") -> str:
     p = profiles.current()
     profile = p.profile_path.read_text(encoding="utf-8") if p.profile_path.exists() else "(no profile)"
     prefs = preferences.prompt_section()
@@ -83,7 +83,7 @@ def build_prompt(ad) -> str:
         name=p.candidate_name, language=language_name(), profile=profile,
         preferences=("\n" + prefs + "\n") if prefs else "",
         title=ad["title"] or "", employer=ad["employer"] or "", place=ad["municipal"] or "",
-        url=ad["url"] or "", application_url=ad["application_url"] or "",
+        url=ad["url"] or "", application_url=direct_url or ad["application_url"] or "",
         description=(ad["description"] or "(no description: limited preview)")[:MAX_DESC_CHARS],
     )
 
@@ -102,9 +102,17 @@ def format_kit(ad, kit: dict) -> list[str]:
         lines.append(t("kit_contact", v=e(kit["contact"])))
     if kit.get("how_to_apply"):
         lines.append(t("kit_how", v=e(kit["how_to_apply"])))
-    link = ad["application_url"] or ad["url"]
-    if link:
-        lines.append(f'<a href="{e(link, quote=True)}">{t("kit_apply_link")}</a>')
+    link = applylink.apply_link(ad)
+    direct = (kit.get("direct") or {}).get("url")
+    if direct:
+        lines.append(f'<a href="{e(direct, quote=True)}">{t("kit_direct_link", employer=e(ad["employer"] or ""))}</a>')
+        if link:
+            lines.append(f'<a href="{e(link, quote=True)}">{t("kit_platform_link")}</a>')
+    else:
+        if link:
+            lines.append(f'<a href="{e(link, quote=True)}">{t("kit_apply_link")}</a>')
+        if ad["employer"]:
+            lines.append(f'<a href="{e(applylink.search_url(ad), quote=True)}">{t("search_company")}</a>')
     for key, label in (("requirements", "kit_requirements"), ("gaps", "kit_gaps"), ("talking_points", "kit_points")):
         if kit.get(key):
             lines.append(f"\n{t(label)}\n{_items(kit[key])}")
@@ -112,6 +120,18 @@ def format_kit(ad, kit: dict) -> list[str]:
     if kit.get("cover_letter", "").strip():
         messages.append(f"{t('kit_letter')}\n\n<code>{e(kit['cover_letter'].strip())[:3800]}</code>")
     return messages
+
+
+def find_direct(ad) -> dict | None:
+    """The employer's own page for this job, when the apply link goes through a middleman site.
+    A failed lookup never blocks the kit: the original link and a search link are sent instead."""
+    if not applylink.is_middleman(applylink.apply_link(ad)):
+        return None
+    try:
+        return applylink.find_direct(ad)
+    except Exception as e:
+        log.warning("Employer's page lookup failed for %s: %s", ad["title"], str(e)[:200])
+        return None
 
 
 def _reply_to(con, bot_id, profile_id, uuid):
@@ -136,7 +156,13 @@ def send_kits(con) -> int:
         try:
             bot = profiles.bot_of(p)
             row = con.execute("SELECT content FROM kits WHERE profile_id=? AND uuid=?", key).fetchone()
-            kit = json.loads(row["content"]) if row["content"] else triage.ai_json(build_prompt(ad), KIT_SCHEMA)
+            if row["content"]:
+                kit = json.loads(row["content"])
+            else:
+                direct = find_direct(ad)
+                kit = triage.ai_json(build_prompt(ad, (direct or {}).get("url", "")), KIT_SCHEMA)
+                if direct is not None:
+                    kit["direct"] = direct
             con.execute("UPDATE kits SET content=?, error=NULL WHERE profile_id=? AND uuid=?",
                         (json.dumps(kit, ensure_ascii=False), *key))
             con.commit()  # the AI answer is kept: a Telegram failure does not cost another AI call

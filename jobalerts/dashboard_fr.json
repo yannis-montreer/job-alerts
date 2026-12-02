@@ -566,5 +566,11 @@
   "Backing up…": "Sauvegarde en cours…",
   "Saved: {file} ({files} files, {mb} MB).": "Enregistré : {file} ({files} fichiers, {mb} Mo).",
   "Folder saved.": "Dossier enregistré.",
-  "D:\\job-alerts-backups": "D:\\job-alerts-backups"
+  "D:\\job-alerts-backups": "D:\\job-alerts-backups",
+  "Apply links": "Liens pour postuler",
+  "LinkedIn, Finn and NAV links are never replaced (easy apply), and their pages are never opened.": "Les liens LinkedIn, Finn et NAV ne sont jamais remplacés (candidature simplifiée), et leurs pages ne sont jamais ouvertes.",
+  "Platforms to avoid": "Plateformes à éviter",
+  "comma-separated; empty = the default list": "séparées par des virgules ; vide = la liste par défaut",
+  "thehub.io, getro.com, jobs.startuplab.no, glassdoor.com, indeed.com, karrierestart.no, jobbsafari.no, simplyhired.com, talent.com, jooble.org": "thehub.io, getro.com, jobs.startuplab.no, glassdoor.com, indeed.com, karrierestart.no, jobbsafari.no, simplyhired.com, talent.com, jooble.org",
+  "Some apply links go through a platform that asks for your email and CV before sending you to the employer (e.g. The Hub). Every offer gets a “Find it on the company's site” link. After a Keep, when the apply link is on one of the sites below, the AI looks for the same job on the employer's own careers page and the kit links to it when it finds it.": "Certains liens passent par une plateforme qui demande ton email et ton CV avant de t'envoyer chez l'employeur (par ex. The Hub). Chaque offre a un lien « La chercher sur le site de l'entreprise ». Après un Keep, si le lien est sur un des sites ci-dessous, l'IA cherche la même offre sur la page carrières de l'employeur, et le kit y renvoie si elle la trouve."
 }

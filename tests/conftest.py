@@ -54,6 +54,13 @@ def isolated_preferences(tmp_path, monkeypatch):
     monkeypatch.setattr(users, "PATH", tmp_path / "users.json")  # never the real accounts
     from jobalerts import config
     monkeypatch.setattr(config, "LOG_DIR", tmp_path / "logs")  # never the real logs
+    from jobalerts import triage
+    monkeypatch.setattr(triage, "claude_json", _no_ai)  # never a real AI call (tests patch what they need)
+    monkeypatch.delenv("MIDDLEMAN_SITES", raising=False)
+
+
+def _no_ai(*a, **k):
+    raise AssertionError("a test tried to call the real AI")
 
 
 from jobalerts import dashboard as _dashboard  # noqa: E402
