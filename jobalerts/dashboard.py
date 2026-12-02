@@ -43,7 +43,7 @@ from dotenv import dotenv_values, load_dotenv
 from flask import Flask, abort, g, jsonify, redirect, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import config, cvdocs, db, finn, linkedin, listener, logs, preferences, profiles, telegram, texts, triage, users
+from . import config, cvdocs, db, finn, linkedin, listener, logs, preferences, profiles, telegram, texts, totp, triage, users
 
 ROOT = config.ROOT
 ENV_PATH = ROOT / ".env"
@@ -84,6 +84,8 @@ app.config.update(MAX_CONTENT_LENGTH=12 * 1024 * 1024, SESSION_COOKIE_NAME="joba
                   SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(days=30))
 TOKEN = secrets.token_urlsafe(24)
 _login_failures: dict[str, list[float]] = {}  # username -> times of wrong passwords
+_totp = {"last_step": -1, "pending": None, "pending_at": 0.0}  # last code used; secret being set up
+CODE_STEP_S = 300  # after the password, the authenticator code must come within 5 minutes
 PORT = DEFAULT_PORT
 _run = {"proc": None, "mode": None, "started": None}
 
@@ -125,6 +127,16 @@ def _fingerprint(h: str) -> str:  # changing the password logs every phone out
     return hashlib.sha256(h.encode()).hexdigest()[:24]
 
 
+def totp_secret() -> str:
+    return _setting("DASHBOARD_TOTP_SECRET")
+
+
+def _admin_fingerprint(h: str) -> str:
+    """Turning the authenticator on or off also logs the admin's phones out."""
+    secret = totp_secret()
+    return _fingerprint(h + "|totp:" + secret) if secret else _fingerprint(h)
+
+
 def account() -> dict | None:
     """Who uses the dashboard: the admin (on this computer, or with the admin password) or a user
     (users.json), or None when a remote visitor is not logged in. Changing a password logs out
@@ -135,7 +147,7 @@ def account() -> dict | None:
     uid = session.get("uid") or users.ADMIN  # sessions from before users existed are the admin's
     if uid == users.ADMIN:
         h = password_hash()
-        if h and secrets.compare_digest(auth, _fingerprint(h)):
+        if h and secrets.compare_digest(auth, _admin_fingerprint(h)):
             return dict(role="admin", id=uid, username=users.ADMIN)
         return None
     u = users.get(uid)
@@ -266,11 +278,13 @@ AUDIT_LABELS = {
     "/api/bots/test": "Bot test message", "/api/telegram/test": "Telegram test message",
     "/api/telegram/detect": "Telegram chat detection", "/api/users": "User created", "/api/users/update": "User changed",
     "/api/users/delete": "User deleted", "/api/account": "Own password changed", "/api/language": "Language changed",
+    "/api/2fa/start": "Authenticator setup started", "/api/2fa/confirm": "Authenticator turned on",
+    "/api/2fa/disable": "Authenticator turned off", "/api/2fa/recovery": "Recovery codes renewed",
     "/api/remote": "Phone access changed", "/api/heartbeat": "Down alert changed", "/api/claude/token": "Claude token changed",
     "/api/cv/upload": "CV uploaded", "/api/cv/facts": "CV facts saved", "/api/cv/layout": "CV layout saved",
     "/api/cv/layout/reset": "CV layout reset", "/api/gmail/test": "Gmail test",
 }
-_SECRET_FIELD = re.compile(r"token|password|secret|key|hash|^current$|^new$|^url$", re.I)
+_SECRET_FIELD = re.compile(r"token|password|secret|key|hash|code|^current$|^new$|^url$", re.I)
 
 
 def _audit_summary(body: dict) -> dict:
@@ -939,11 +953,21 @@ def set_language():
 LOGIN_TEXTS = {
     "en": dict(title="Job Alerts: log in", user="Username", label="Password", button="Log in",
                wrong="Wrong password.", wait="Too many attempts: wait 10 minutes.",
-               unset="No password is set yet: on the computer, open the dashboard, page Phone access."),
+               unset="No password is set yet: on the computer, open the dashboard, page Phone access.",
+               code_title="Authenticator code", code_label="6-digit code from your authenticator app",
+               code_hint="Lost your phone? Type one of your recovery codes instead.", code_button="Confirm",
+               code_wrong="Wrong code.", expired="Too slow: log in again.", restart="Start again"),
     "fr": dict(title="Alertes emploi : connexion", user="Nom d'utilisateur", label="Mot de passe", button="Se connecter",
                wrong="Mot de passe incorrect.", wait="Trop d'essais : attends 10 minutes.",
-               unset="Aucun mot de passe n'est défini : sur l'ordinateur, ouvre le tableau de bord, page Accès mobile."),
+               unset="Aucun mot de passe n'est défini : sur l'ordinateur, ouvre le tableau de bord, page Accès mobile.",
+               code_title="Code de l'authentificateur", code_label="Code à 6 chiffres de ton appli d'authentification",
+               code_hint="Téléphone perdu ? Tape plutôt un de tes codes de secours.", code_button="Valider",
+               code_wrong="Code incorrect.", expired="Trop lent : reconnecte-toi.", restart="Recommencer"),
 }
+CODE_FORM = """<form method="post" action="/login"><h1>%(title)s</h1>
+<label for="code">%(label)s</label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="20" autofocus required>
+<small style="display:block;margin-top:8px;opacity:.75">%(hint)s</small>
+<button type="submit">%(button)s</button>%(note)s<a href="/logout" style="display:block;margin-top:14px;text-align:center;color:inherit">%(restart)s</a></form></body></html>"""
 LOGIN_PAGE = """<!doctype html><html lang="%(lang)s"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>%(title)s</title>
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#2f6fdb">
@@ -977,20 +1001,77 @@ def _login_page(error: str = "", status: int = 200):
     return page, status, {"Content-Type": "text/html; charset=utf-8"}
 
 
+def _code_page(error: str = "", status: int = 200):
+    ui, tx = _login_texts()
+    e = htmllib.escape
+    head = LOGIN_PAGE.split("<form", 1)[0] % dict(lang=ui, title=e(tx["code_title"]))
+    page = head + CODE_FORM % dict(title=e(tx["code_title"]), label=e(tx["code_label"]), hint=e(tx["code_hint"]),
+                                   button=e(tx["code_button"]), restart=e(tx["restart"]),
+                                   note=f"<p>{e(error)}</p>" if error else "")
+    return page, status, {"Content-Type": "text/html; charset=utf-8"}
+
+
+def _admin_logged_in(how: str = ""):
+    session.clear()
+    session.permanent = True
+    session["uid"] = users.ADMIN
+    session["auth"] = _admin_fingerprint(password_hash())
+    alert_owner(f"🔐 Dashboard: admin logged in{how} from {_client()} ({datetime.now():%d.%m %H:%M}). "
+                "Not expected? Change that password, or turn the public access off.")
+    return redirect("/")
+
+
+def _check_code(code: str) -> str:
+    """"code" or "recovery" when the authenticator code (or an unused recovery code) is right, else ""."""
+    step = totp.verify(totp_secret(), code, _totp["last_step"])
+    if step is not None:
+        _totp["last_step"] = step
+        return "code"
+    left = totp.use_recovery(_setting("DASHBOARD_TOTP_RECOVERY"), code)
+    if left is not None:
+        write_env({"DASHBOARD_TOTP_RECOVERY": left})
+        return "recovery"
+    return ""
+
+
+def _login_code(tx: dict, fails: list, now: float):
+    """Second step of the admin login: the authenticator code."""
+    if not session.get("pending_admin") or now - float(session.get("pending_at", 0)) > CODE_STEP_S \
+            or session.get("pending_fp") != _fingerprint(password_hash()):
+        session.clear()
+        return _login_page(tx["expired"], 401)
+    how = _check_code(request.form.get("code", ""))
+    if how:
+        fails.clear()
+        if how == "recovery":
+            left = totp.recovery_left(_setting("DASHBOARD_TOTP_RECOVERY"))
+            return _admin_logged_in(f" WITH A RECOVERY CODE ({left} left)")
+        return _admin_logged_in()
+    fails.append(now)
+    if len(fails) == 5:
+        alert_owner(f"⚠️ Dashboard: 5 wrong authenticator codes for the admin in 10 minutes (last from {_client()}). "
+                    "The password was right: change it. Logins for the admin are paused for 10 minutes.")
+    time.sleep(1)
+    return _code_page(tx["code_wrong"], 401)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if not is_remote():
         return redirect("/")
     if request.method == "GET":
-        return _login_page()
+        return _code_page() if session.get("pending_admin") else _login_page()
     _, tx = _login_texts()
     now = time.time()
-    name = request.form.get("username", "").strip().lower()[:30] or users.ADMIN
+    code_step = "code" in request.form
+    name = users.ADMIN if code_step else (request.form.get("username", "").strip().lower()[:30] or users.ADMIN)
     for k in list(_login_failures):
         _login_failures[k] = [x for x in _login_failures[k] if now - x < 600]
     fails = _login_failures.setdefault(name, [])
     if len(fails) >= 5 or sum(map(len, _login_failures.values())) >= 20:
-        return _login_page(tx["wait"], 429)
+        return (_code_page if code_step else _login_page)(tx["wait"], 429)
+    if code_step:
+        return _login_code(tx, fails, now)
     password = request.form.get("password", "")
     if name == users.ADMIN:
         uid, h = users.ADMIN, password_hash()
@@ -1001,12 +1082,16 @@ def login():
         ok = bool(u) and u.check(password)
         if not u:
             check_password_hash(generate_password_hash("x"), password)  # same delay as a real check
+    if ok and uid == users.ADMIN and totp_secret():
+        session.clear()  # not logged in yet: the authenticator code comes next
+        session["pending_admin"], session["pending_at"], session["pending_fp"] = True, now, _fingerprint(h)
+        return redirect("/login")
     if ok:
         fails.clear()
         session.clear()
         session.permanent = True
         session["uid"] = uid
-        session["auth"] = _fingerprint(h)
+        session["auth"] = _admin_fingerprint(h) if uid == users.ADMIN else _fingerprint(h)
         alert_owner(f"🔐 Dashboard: {name} logged in from {_client()} ({datetime.now():%d.%m %H:%M}). "
                     "Not expected? Change that password, or turn the public access off.")
         return redirect("/")
@@ -1047,7 +1132,76 @@ def service_running() -> bool:
 def remote_state() -> dict:
     host = remote_host()
     return dict(host=host, password_set=bool(password_hash()), port=service_port(), service=service_running(),
-                url=f"https://{host}:{service_port()}/" if host else "")
+                url=f"https://{host}:{service_port()}/" if host else "",
+                totp=bool(totp_secret()), recovery_left=totp.recovery_left(_setting("DASHBOARD_TOTP_RECOVERY")))
+
+
+def _keep_this_device():
+    """After turning the authenticator on or off from the phone, this phone stays logged in."""
+    if is_remote() and session.get("uid", users.ADMIN) == users.ADMIN:
+        session["auth"] = _admin_fingerprint(password_hash())
+
+
+@app.post("/api/2fa/start")
+def totp_start():
+    """A new secret to scan; saved only once a code from the app is confirmed."""
+    if totp_secret():
+        raise UserError("The authenticator is already on. Turn it off first to set up a new phone.")
+    secret = totp.new_secret()
+    _totp["pending"], _totp["pending_at"] = secret, time.time()
+    link = totp.uri(secret, remote_host() or "admin")
+    return jsonify(ok=True, qr=totp.qr_svg(link), secret=totp.pretty(secret), link=link)
+
+
+@app.post("/api/2fa/confirm")
+def totp_confirm():
+    body = request.get_json(force=True) or {}
+    secret = _totp["pending"]
+    if not secret or time.time() - _totp["pending_at"] > 1800:
+        raise UserError("Start again: click Set up the authenticator")
+    step = totp.verify(secret, str(body.get("code", "")))
+    if step is None:
+        time.sleep(1)
+        raise UserError("Wrong code. Check the phone's clock, and type the code shown right now.")
+    codes, stored = totp.new_recovery_codes()
+    write_env({"DASHBOARD_TOTP_SECRET": secret, "DASHBOARD_TOTP_RECOVERY": stored})
+    _totp.update(pending=None, last_step=step)
+    _keep_this_device()
+    alert_owner(f"🔐 Dashboard: the authenticator app is now required for the admin login (from {_client()}).")
+    return jsonify(ok=True, recovery_codes=codes, **remote_state())
+
+
+def _require_code(body: dict):
+    """On the phone, changing the authenticator needs a current code (or a recovery code)."""
+    if is_local():
+        return
+    if not _check_code(str(body.get("code", ""))):
+        time.sleep(1)
+        raise UserError("Wrong code: type the code from your authenticator app")
+
+
+@app.post("/api/2fa/disable")
+def totp_disable():
+    body = request.get_json(force=True) or {}
+    if not totp_secret():
+        raise UserError("The authenticator is not on")
+    _require_code(body)
+    write_env({"DASHBOARD_TOTP_SECRET": "", "DASHBOARD_TOTP_RECOVERY": ""})
+    _totp["last_step"] = -1
+    _keep_this_device()
+    alert_owner(f"⚠️ Dashboard: the authenticator app was turned OFF for the admin login (from {_client()}).")
+    return jsonify(ok=True, **remote_state())
+
+
+@app.post("/api/2fa/recovery")
+def totp_recovery():
+    body = request.get_json(force=True) or {}
+    if not totp_secret():
+        raise UserError("The authenticator is not on")
+    _require_code(body)
+    codes, stored = totp.new_recovery_codes()
+    write_env({"DASHBOARD_TOTP_RECOVERY": stored})
+    return jsonify(ok=True, recovery_codes=codes, **remote_state())
 
 
 @app.get("/api/remote")

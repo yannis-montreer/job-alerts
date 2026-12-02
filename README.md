@@ -171,6 +171,14 @@ If [Tailscale](https://tailscale.com/) runs on this computer and on your phone, 
    password is the only lock, so use a long, unique one. Each remote login and each lock-out
    (5 wrong passwords in 10 minutes) is reported on Telegram; the always-on dashboard is served by
    waitress. Turn it off with `tailscale funnel --https=10000 off`.
+5. **Authenticator app (recommended with Funnel):** *Phone access → Authenticator app* shows a QR
+   code for Google Authenticator, Microsoft Authenticator or any TOTP app. Once on, the admin login
+   on the phone asks for the password, then the app's 6-digit code (each code works once; 5 wrong
+   codes pause the admin login for 10 minutes and are reported on Telegram). You get 8 one-time
+   recovery codes for a lost phone; using one is reported on Telegram. On the computer itself no
+   code is asked, so you can always turn it off there. Turning it on or off logs the admin's other
+   phones out. The secret is in `.env` (`DASHBOARD_TOTP_SECRET`); the recovery codes are stored
+   only as hashes. User accounts are not affected.
 
 **Restart notice.** `setup_boot_notice.ps1` (run once; it asks for administrator rights) creates
 the task `<Prefix>-BootNotice`, which runs at every Windows startup **before anyone logs in** and
@@ -343,6 +351,7 @@ same minute wait for each other, so new ads are fetched once.
 | `setup_dashboard_task.ps1` | Always-on dashboard task, for phone access |
 | `schedule_task.ps1` | One daily task (used by the Schedule page: one per profile, backup click check) |
 | `jobalerts/kit.py` | Application kit sent after a Keep click |
+| `jobalerts/totp.py` | Authenticator-app codes for the admin's remote login |
 | `jobalerts/applylink.py` | Middleman apply links: company-site search link and lookup |
 | `jobalerts/cvdocs.py`, `templates/` | CV upload, layout copy, adapted CV and letter PDFs |
 | `jobalerts/listener.py` | Always-on Telegram listener (runs in the always-on dashboard) |

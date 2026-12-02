@@ -57,6 +57,8 @@ def isolated_preferences(tmp_path, monkeypatch):
     from jobalerts import triage
     monkeypatch.setattr(triage, "claude_json", _no_ai)  # never a real AI call (tests patch what they need)
     monkeypatch.delenv("MIDDLEMAN_SITES", raising=False)
+    for k in ("DASHBOARD_TOTP_SECRET", "DASHBOARD_TOTP_RECOVERY"):
+        monkeypatch.delenv(k, raising=False)
 
 
 def _no_ai(*a, **k):

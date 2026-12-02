@@ -711,6 +711,38 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <div class="msg" id="remoteMsg"></div>
   </div>
   <div class="card">
+    <h3>Authenticator app <span class="hint">(admin login on the phone)</span></h3>
+    <p class="hint">After the password, the phone also asks for the 6-digit code of an authenticator app (Google Authenticator, Microsoft Authenticator…). Someone who learns the password still cannot get in. On this computer no code is asked.</p>
+    <div id="totpState" class="notr">…</div>
+    <div id="totpOff" hidden>
+      <div class="row"><button class="primary" onclick="totpStart()">Set up the authenticator</button></div>
+      <div id="totpSetup" hidden>
+        <ol class="steps">
+          <li>In the authenticator app, add an account and scan this QR code.</li>
+          <li>Type the 6-digit code the app shows, then click Turn on.</li>
+        </ol>
+        <div id="totpQr" class="notr" style="background:#fff;display:inline-block;padding:8px;border-radius:8px"></div>
+        <p class="hint">Can't scan? Enter this key by hand (time-based): <code id="totpSecret" class="notr"></code></p>
+        <label for="totpCode">Code from the app</label>
+        <input type="text" id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+        <div class="row"><button class="primary" onclick="totpConfirm()">Turn on</button></div>
+      </div>
+    </div>
+    <div id="totpOn" hidden>
+      <label for="totpCode2">Current code <span class="hint">needed on the phone, not on this computer</span></label>
+      <input type="text" id="totpCode2" inputmode="numeric" autocomplete="one-time-code" maxlength="20">
+      <div class="row">
+        <button onclick="totpRecovery()">New recovery codes</button>
+        <button onclick="totpDisable()">Turn off</button>
+      </div>
+    </div>
+    <div id="totpCodes" hidden>
+      <p><b>Recovery codes</b>: each works once, instead of the app code, if you lose the phone. Save them somewhere safe now (password manager, paper): they are not shown again.</p>
+      <pre id="totpCodeList" class="notr"></pre>
+    </div>
+    <div class="msg" id="totpMsg"></div>
+  </div>
+  <div class="card">
     <h3>3. Share it on Tailscale</h3>
     <p class="hint">Runs Tailscale Serve for the dashboard's port: private to your Tailscale devices.</p>
     <p class="hint">Public access without the Tailscale app is possible with Tailscale Funnel (port 10000). Then anyone can reach the login page and the password is the only lock: use a long one. Each login and each lock-out is reported on Telegram. To stop it: tailscale funnel --https=10000 off</p>
@@ -1537,9 +1569,53 @@ async function changeMyPassword() {
 
 // ---------- phone access ----------
 let remoteData = null;
+function renderTotp(r) {
+  $("totpState").innerHTML = r.totp
+    ? `<p><span class="dot ok" style="display:inline-block"></span> ${esc(tr("On: {n} recovery code(s) left.", { n: r.recovery_left }))}</p>`
+    : `<p><span class="dot warn" style="display:inline-block"></span> ${esc(tr("Off: the password alone opens the admin dashboard."))}</p>`;
+  $("totpOn").hidden = !r.totp;
+  $("totpOff").hidden = !!r.totp;
+}
+function showRecoveryCodes(codes) {
+  $("totpCodeList").textContent = codes.join("\n");
+  $("totpCodes").hidden = false;
+}
+async function totpStart() {
+  try {
+    const r = await api("/api/2fa/start", {});
+    $("totpQr").innerHTML = r.qr;
+    $("totpSecret").textContent = r.secret;
+    $("totpSetup").hidden = false;
+    $("totpCode").focus();
+  } catch (e) { msg("totpMsg", "bad", e.message); }
+}
+async function totpConfirm() {
+  try {
+    const r = await api("/api/2fa/confirm", { code: $("totpCode").value });
+    $("totpSetup").hidden = true; $("totpQr").innerHTML = ""; $("totpCode").value = "";
+    renderTotp(r); showRecoveryCodes(r.recovery_codes);
+    msg("totpMsg", "ok", tr("The authenticator is on: the phone will ask for a code at the next login."));
+  } catch (e) { msg("totpMsg", "bad", e.message); }
+}
+async function totpRecovery() {
+  try {
+    const r = await api("/api/2fa/recovery", { code: $("totpCode2").value });
+    $("totpCode2").value = ""; renderTotp(r); showRecoveryCodes(r.recovery_codes);
+    msg("totpMsg", "ok", tr("New recovery codes: the old ones no longer work."));
+  } catch (e) { msg("totpMsg", "bad", e.message); }
+}
+async function totpDisable() {
+  if (!confirm(tr("Turn the authenticator off? The password alone will open the admin dashboard."))) return;
+  try {
+    const r = await api("/api/2fa/disable", { code: $("totpCode2").value });
+    $("totpCode2").value = ""; $("totpCodes").hidden = true; renderTotp(r);
+    msg("totpMsg", "ok", tr("The authenticator is off."));
+  } catch (e) { msg("totpMsg", "bad", e.message); }
+}
 async function loadRemote() {
   try { remoteData = await api("/api/remote"); } catch (e) { $("remoteChecks").innerHTML = li("bad", tr("Phone access"), esc(e.message)); return; }
   const r = remoteData;
+  renderTotp(r);
   if (!$("remoteHost").value) $("remoteHost").value = r.host || r.suggested_host || "";
   $("remotePwState").textContent = r.password_set ? tr("(saved)") : tr("(not set)");
   $("remoteUrl").textContent = r.url || tr("(save the Tailscale address first)");
