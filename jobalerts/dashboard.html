@@ -5,21 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job Alerts</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#2f6fdb">
+<meta name="theme-color" content="#2f6b5e">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>try { const th = localStorage.getItem("theme"); if (th === "light" || th === "dark") document.documentElement.dataset.theme = th; } catch {}</script>
 <style>
 :root {
-  --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #e2e5eb;
-  --accent: #2f6fdb; --accent-text: #ffffff; --ok: #1f8a4c; --warn: #b7791f; --bad: #c53030;
-  --ok-bg: #e6f4ec; --warn-bg: #fdf3e1; --bad-bg: #fbe9e9; --code: #f0f2f5;
+    --bg: oklch(0.977 0.003 170); --panel: oklch(1 0 0); --text: oklch(0.28 0.017 170); --muted: oklch(0.52 0.012 170);
+    --line: oklch(0.918 0.006 170); --accent: oklch(0.44 0.078 171); --accent-text: oklch(1 0 0); --accent-soft: oklch(0.94 0.024 170);
+    --ok: oklch(0.5 0.09 162); --warn: oklch(0.57 0.1 71); --bad: oklch(0.55 0.17 26);
+    --ok-bg: oklch(0.933 0.03 160); --warn-bg: oklch(0.97 0.025 82); --bad-bg: oklch(0.95 0.025 18); --code: oklch(0.965 0.004 170);
+    --sage-soft: oklch(0.933 0.03 160); --sage-ink: oklch(0.43 0.055 158); --sky-soft: oklch(0.937 0.024 230); --sky-ink: oklch(0.46 0.066 235);
+    --rose-soft: oklch(0.95 0.025 18); --rose-ink: oklch(0.57 0.083 15); --shadow: 0 2px 3px oklch(0.3 0.01 170 / 0.03);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14171c; --panel: #1c2028; --text: #e6e9ef; --muted: #9aa3b2; --line: #2c323d;
-    --accent: #6b9bff; --accent-text: #0d1117; --ok: #4cc38a; --warn: #f0b44c; --bad: #ff7b72;
-    --ok-bg: #16301f; --warn-bg: #33270f; --bad-bg: #3a1a1a; --code: #252a33;
+  :root:not([data-theme="light"]) { color-scheme: dark;
+    --bg: oklch(0.19 0.01 170); --panel: oklch(0.23 0.012 170); --text: oklch(0.92 0.008 170); --muted: oklch(0.68 0.012 170);
+    --line: oklch(0.33 0.015 170); --accent: oklch(0.73 0.11 166); --accent-text: oklch(0.19 0.025 166); --accent-soft: oklch(0.3 0.03 166);
+    --ok: oklch(0.74 0.11 162); --warn: oklch(0.8 0.11 80); --bad: oklch(0.7 0.16 26);
+    --ok-bg: oklch(0.32 0.04 160); --warn-bg: oklch(0.3 0.035 80); --bad-bg: oklch(0.32 0.035 18); --code: oklch(0.26 0.012 170);
+    --sage-soft: oklch(0.32 0.04 160); --sage-ink: oklch(0.78 0.085 158); --sky-soft: oklch(0.3 0.035 230); --sky-ink: oklch(0.78 0.065 230);
+    --rose-soft: oklch(0.32 0.035 18); --rose-ink: oklch(0.78 0.07 18); --shadow: none;
   }
+}
+:root[data-theme="dark"] { color-scheme: dark;
+    --bg: oklch(0.19 0.01 170); --panel: oklch(0.23 0.012 170); --text: oklch(0.92 0.008 170); --muted: oklch(0.68 0.012 170);
+    --line: oklch(0.33 0.015 170); --accent: oklch(0.73 0.11 166); --accent-text: oklch(0.19 0.025 166); --accent-soft: oklch(0.3 0.03 166);
+    --ok: oklch(0.74 0.11 162); --warn: oklch(0.8 0.11 80); --bad: oklch(0.7 0.16 26);
+    --ok-bg: oklch(0.32 0.04 160); --warn-bg: oklch(0.3 0.035 80); --bad-bg: oklch(0.32 0.035 18); --code: oklch(0.26 0.012 170);
+    --sage-soft: oklch(0.32 0.04 160); --sage-ink: oklch(0.78 0.085 158); --sky-soft: oklch(0.3 0.035 230); --sky-ink: oklch(0.78 0.065 230);
+    --rose-soft: oklch(0.32 0.035 18); --rose-ink: oklch(0.78 0.07 18); --shadow: none;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -176,18 +191,143 @@ details.setup > summary { cursor: pointer; font-weight: 600; margin: 4px 0 12px;
 #coldHist summary { cursor: pointer; }
 .menugroup { margin: 10px 2px 0; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
 @media (max-width: 760px) { .navgroup { display: none; } .pcards { grid-template-columns: 1fr; } }
+/* ---------- design (2026-12): sage palette, icon sidebar, top bar, profile cards ---------- */
+body { font: 14px/1.5 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+nav > a, .cfix, .pc-open, .pc-foot, .menulist a, .tabbar a { text-decoration: none; }
+.cfix:hover { text-decoration: underline; }
+nav h1 { white-space: nowrap; }
+svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+nav { width: 240px; padding: 0 14px 16px; overflow-y: auto; scrollbar-width: thin; }
+nav h1 { font-size: 20px; font-weight: 650; margin: 0 -2px 14px; padding: 22px 8px 18px; }
+.brand-symbol { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: var(--accent-text); flex: none; }
+.brand-symbol svg.i { width: 19px; height: 19px; }
+nav > a { display: flex; align-items: center; gap: 11px; padding: 8px 12px; min-height: 36px; border-radius: 6px; color: var(--muted); font-size: 14px; transition: background .15s, color .15s; }
+nav > a:hover { background: var(--code); color: var(--text); }
+nav > a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+body:not(.role-user) nav a.plink { margin-left: 0; }
+.navgroup, .profilepick label { border-top: 0; margin: 18px 0 8px; padding: 0 12px; font-size: 11px; letter-spacing: 1.2px; font-weight: 600; }
+body:not(.role-user) .profilepick { margin: 18px 0 8px; padding: 0; border-top: 0; }
+.profilepick label { margin: 0 0 8px; padding: 0 12px; }
+.profilepick select { border-radius: 6px; padding: 9px 10px; font-size: 13px; background: var(--panel); }
+.langbtn { border-radius: 6px; background: var(--code); border: 0; font-size: 12px; padding: 4px 8px; color: var(--muted); }
+.layout { align-items: stretch; }
+.mainwrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+main { max-width: 1180px; width: 100%; padding: 30px 36px 36px; }
+.topbar { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 36px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 4; }
+.crumb { display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--muted); }
+.crumb .slash { opacity: .5; }
+.crumb strong { font-weight: 500; color: var(--text); }
+.tctl { display: flex; gap: 12px; align-items: center; }
+.langsw { display: flex; background: var(--code); padding: 2px; border-radius: 6px; }
+.langsw button { border: 0; background: transparent; padding: 3px 9px; font-size: 12px; color: var(--muted); border-radius: 4px; }
+.langsw button.on { background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.iconbtn { border: 0; background: transparent; color: var(--muted); padding: 6px; display: grid; place-items: center; border-radius: 6px; }
+.iconbtn:hover { background: var(--code); color: var(--text); }
+h2 { font-size: 26px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 6px; }
+.lead { font-size: 14px; }
+.card { border-radius: 8px; padding: 20px; box-shadow: var(--shadow); }
+.card h3 { font-size: 15px; font-weight: 600; }
+label { font-size: 13px; }
+input[type=text], input[type=password], input[type=time], input[type=number], select, textarea { background: var(--panel); border-radius: 6px; padding: 9px 11px; outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+button { border-radius: 6px; padding: 8px 14px; font-weight: 500; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
+a { color: var(--accent); }
+.badge { border-radius: 4px; font-weight: 500; }
+.stat { border-radius: 6px; }
+.msg { border-radius: 6px; }
+.pbanner { background: var(--accent-soft); color: var(--text); border-radius: 6px; }
+.seg button { border-radius: 5px; }
+/* overview */
+.pageheading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 26px; flex-wrap: wrap; }
+.pageheading h2 { font-size: 30px; }
+.pageheading .lead { margin: 0; }
+.pageheading button.primary { display: inline-flex; gap: 8px; align-items: center; padding: 10px 16px; }
+.eyebrow { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+.sdot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; display: inline-block; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 32px; }
+.metric { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; box-shadow: var(--shadow); }
+.metric-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+.metric-ic { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; }
+.metric-ic svg.i { width: 15px; height: 15px; }
+.metric b { display: block; font-size: 32px; font-weight: 600; margin-top: 6px; line-height: 1.2; }
+.metric .hint { font-size: 12px; }
+.tone-sage { background: var(--sage-soft); color: var(--sage-ink); }
+.tone-sky { background: var(--sky-soft); color: var(--sky-ink); }
+.tone-rose { background: var(--rose-soft); color: var(--rose-ink); }
+.tone-neutral { background: var(--code); color: var(--text); }
+.titlerow { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.titlerow h3 { margin: 0; font-size: 17px; }
+.countlabel { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 4px 9px; white-space: nowrap; }
+.pcards { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; margin-bottom: 28px; }
+.pcard { padding: 0; overflow: hidden; margin: 0; display: flex; flex-direction: column; }
+.pcard.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pc-head { display: flex; gap: 11px; align-items: center; padding: 18px 18px 12px; }
+.pc-head b { font-size: 16px; font-weight: 600; }
+.pc-head .hint { font-size: 12px; }
+.pc-open { margin-left: auto; color: var(--muted); display: grid; place-items: center; padding: 4px; border-radius: 6px; }
+.pc-open:hover { background: var(--code); color: var(--text); }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 600; flex: none; }
+.status { display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; padding: 3px 8px; font-size: 12px; font-weight: 500; margin: 0 18px; align-self: flex-start; }
+.status.good { background: var(--sage-soft); color: var(--sage-ink); }
+.status.warn { background: var(--warn-bg); color: var(--warn); }
+.status.bad { background: var(--bad-bg); color: var(--bad); }
+.status .sdot { background: currentColor; width: 5px; height: 5px; }
+.clist { padding: 12px 18px 8px; }
+.crow { display: flex; align-items: center; gap: 10px; min-height: 31px; font-size: 13px; }
+.cind { width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.cind svg.i { width: 11px; height: 11px; stroke-width: 3; }
+.cind.ok { background: var(--sage-soft); color: var(--ok); }
+.cind.warn, .cind.bad { background: var(--warn-bg); color: var(--warn); }
+.cind.bad { background: var(--bad-bg); color: var(--bad); }
+.cind.off { background: var(--code); color: var(--muted); }
+.cind:not(.ok)::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.cval { margin-left: auto; color: var(--muted); font-size: 12px; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfix { margin-left: auto; color: var(--warn); font-size: 12px; display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
+.cfix svg.i { width: 12px; height: 12px; }
+.pc-stats { display: flex; gap: 26px; align-items: flex-end; margin: auto 18px 0; padding: 14px 0; border-top: 1px solid var(--line); }
+.pc-stats b { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; }
+.pc-stats span { font-size: 12px; color: var(--muted); }
+.pc-stats .countlabel { margin-left: auto; font-size: 11px; padding: 2px 7px; }
+.pc-foot { display: flex; justify-content: space-between; align-items: center; padding: 11px 18px; background: var(--code); border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-decoration: none; }
+.pc-foot:hover { color: var(--text); }
+.sysrow { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.sysrow .metric-ic { width: 38px; height: 38px; }
+.sysrow h3 { margin: 0; }
+.tabbar a .ic svg.i { width: 21px; height: 21px; }
+.menulist a .ic { color: var(--accent); display: grid; place-items: center; }
+.tabbar a .ic { filter: none !important; }
+@media (max-width: 1100px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .topbar { display: none; }
+  nav { width: auto; padding: 8px 16px; overflow: visible; }
+  nav h1 { padding: 0; margin: 0; font-size: 16px; }
+  .brand-symbol { width: 28px; height: 28px; }
+  main { padding: 16px 16px calc(84px + env(safe-area-inset-bottom)); }
+  body:not(.role-user) .profilepick { margin: 0; }
+  .pageheading h2 { font-size: 24px; }
+  .metrics { gap: 10px; margin-bottom: 22px; }
+  .metric { padding: 12px 14px; }
+  .metric b { font-size: 26px; }
+  .pcards { grid-template-columns: 1fr; }
+  .cval { max-width: 50%; }
+}
 </style>
 </head>
 <body>
 <div class="layout">
 <nav id="nav">
-  <h1><span>Job Alerts</span><button type="button" class="langbtn" id="langBtn" title="Language" onclick="toggleLangMenu(event)">🌐 <span id="langCode" class="notr">EN</span></button></h1>
+  <h1><span class="brand-symbol" data-icon="brand"></span><span>Job Alerts</span><button type="button" class="langbtn" id="langBtn" title="Language" onclick="toggleLangMenu(event)">🌐 <span id="langCode" class="notr">EN</span></button></h1>
   <div class="langmenu" id="langMenu" hidden>
     <div class="lm-title">Dashboard</div>
     <div class="seg notr"><button type="button" data-ui="en" onclick="setUiLang('en')">English</button><button type="button" data-ui="fr" onclick="setUiLang('fr')">Français</button></div>
     <div class="lm-title">Telegram alerts</div>
     <div class="hint">messages and job summaries</div>
     <div class="seg notr"><button type="button" data-alerts="en" onclick="setAlertsLang('en')">English</button><button type="button" data-alerts="fr" onclick="setAlertsLang('fr')">Français</button></div>
+    <div class="lm-title">Theme</div>
+    <div class="seg"><button type="button" data-theme-btn="auto" onclick="setTheme('auto')">Automatic</button><button type="button" data-theme-btn="light" onclick="setTheme('light')">Light</button><button type="button" data-theme-btn="dark" onclick="setTheme('dark')">Dark</button></div>
     <p class="hint" id="langMsg"></p>
   </div>
   <a href="#overview">Overview</a>
@@ -220,6 +360,14 @@ details.setup > summary { cursor: pointer; font-weight: 600; margin: 4px 0 12px;
   <a href="#run" data-tabs="run"><span class="ic notr">▶️</span><span>Run now</span></a>
   <a href="#menu" data-tabs="menu prefs search sources telegram ai schedule cold phone users logs account bots tasks security newprofile"><span class="ic notr">☰</span><span>Menu</span></a>
 </div>
+<div class="mainwrap">
+<header class="topbar">
+  <div class="crumb"><span>Job Alerts</span><span class="slash">/</span><strong id="crumb" class="notr"></strong></div>
+  <div class="tctl">
+    <div class="langsw notr"><button type="button" data-ui="en" onclick="setUiLang('en')">EN</button><button type="button" data-ui="fr" onclick="setUiLang('fr')">FR</button></div>
+    <button type="button" class="iconbtn" id="themeBtn" title="Light or dark" onclick="toggleTheme()"></button>
+  </div>
+</header>
 <main>
 
 <section id="menu">
@@ -247,15 +395,21 @@ details.setup > summary { cursor: pointer; font-weight: 600; margin: 4px 0 12px;
 </section>
 
 <section id="overview">
-  <h2>Overview</h2>
+  <h2 class="useronly">Overview</h2>
+  <div class="pageheading adminonly">
+    <div><div class="eyebrow"><span class="sdot"></span><span id="ovDate" class="notr"></span></div>
+      <h2 id="ovHello" class="notr"></h2>
+      <p class="lead">Each profile: what is set up, what is missing, and its last 7 days. Then what all profiles share.</p></div>
+    <button class="primary" onclick="startWizard()"><span data-icon="plus"></span>New profile</button>
+  </div>
+  <div class="metrics adminonly" id="ovMetrics"></div>
   <p class="lead useronly">What is set up, and what is left. Each line links to its section.</p>
-  <p class="lead adminonly">Each profile: what is set up, what is missing, and its last 7 days. Then what all profiles share.</p>
   <div class="card useronly" id="noAlerts" hidden>No alert is assigned to you yet: ask the admin.</div>
   <div class="adminonly">
-    <div class="row" style="margin:0 0 12px"><button class="primary" onclick="startWizard()">+ New profile</button></div>
+    <div class="titlerow"><div><h3>Your profiles</h3><p class="hint">Open a card to change its settings; a line that needs you has a Fix link.</p></div><span class="countlabel notr" id="ovCount"></span></div>
     <div class="pcards" id="profileCards">Loading…</div>
   </div>
-  <div class="card"><h3 class="adminonly">System</h3><ul class="checks" id="checks"><li>Loading…</li></ul></div>
+  <div class="card"><div class="sysrow adminonly"><span class="metric-ic tone-sage" data-icon="pulse"></span><div><h3>System</h3><div class="hint">What all profiles share</div></div></div><ul class="checks" id="checks"><li>Loading…</li></ul></div>
   <div class="card useronly"><h3>Numbers</h3><div class="stats" id="stats"></div></div>
   <div class="card adminonly"><h3>Recent runs</h3><pre class="log" id="lastRuns">…</pre></div>
 </section>
@@ -949,6 +1103,7 @@ details.setup > summary { cursor: pointer; font-weight: 600; margin: 4px 0 12px;
 
 </main>
 </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -1025,6 +1180,7 @@ async function setAlertsLang(code) {
 }
 async function rerender() {
   translatePage();
+  setCrumb(currentSection || "overview");
   await loadSettings().catch(e => toast(e.message));
   await loadProfile().catch(() => {});
   const id = (location.hash || "#overview").slice(1);
@@ -1055,6 +1211,75 @@ function msg(id, kind, text) {
 }
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await fn(); } finally { if (btn) btn.disabled = false; } }
 
+
+// ---------- icons (Lucide, ISC license) and theme ----------
+const ICONS = {
+  brand: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+  overview: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  prefs: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+  search: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  telegram: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  schedule: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  run: '<path d="M6 3l14 9-14 9Z"/>',
+  cold: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+  sources: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  ai: '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/><path d="M19 3v4M21 5h-4"/>',
+  bots: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+  tasks: '<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4M13 6h8M13 12h8M13 18h8"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+  security: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  logs: '<path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+  account: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  open: '<path d="M7 7h10v10M7 17 17 7"/>',
+  arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  sent: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  kept: '<path d="M20 6 9 17l-5-5"/>',
+  rejected: '<path d="M18 6 6 18M6 6l12 12"/>',
+  profiles: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  pulse: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+};
+const icon = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+function decorate() {
+  document.querySelectorAll("[data-icon]").forEach(el => { el.innerHTML = icon(el.dataset.icon); });
+  const name = href => href === "/logout" ? "logout" : href.slice(1);
+  document.querySelectorAll("nav > a").forEach(a => {
+    if (!a.querySelector("svg.i")) a.insertAdjacentHTML("afterbegin", icon(name(a.getAttribute("href"))));
+  });
+  document.querySelectorAll(".menulist a .ic, .tabbar a .ic").forEach(s => {
+    const n = name(s.parentElement.getAttribute("href"));
+    if (ICONS[n]) s.innerHTML = icon(n);
+  });
+}
+function themeNow() {
+  const th = document.documentElement.dataset.theme;
+  return th || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+}
+function setTheme(th) {
+  if (th === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = th;
+  try { th === "auto" ? localStorage.removeItem("theme") : localStorage.setItem("theme", th); } catch {}
+  themeState();
+}
+function toggleTheme() { setTheme(themeNow() === "dark" ? "light" : "dark"); }
+function themeState() {
+  const saved = document.documentElement.dataset.theme || "auto";
+  document.querySelectorAll("[data-theme-btn]").forEach(b => b.classList.toggle("on", b.dataset.themeBtn === saved));
+  $("themeBtn").innerHTML = icon(themeNow() === "dark" ? "sun" : "moon");
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeState);
+function setCrumb(id) {
+  const link = document.querySelector(`nav > a[href="#${id}"]`);
+  const h = document.querySelector(`#${id} h2:not(#ovHello)`);
+  $("crumb").textContent = ((link && link.textContent) || (h && h.textContent) || "").trim();
+}
+
 // ---------- navigation ----------
 let currentSection = "";
 const dirtyIn = id => [...document.querySelectorAll(`#${id} .dirty`)];
@@ -1069,6 +1294,7 @@ function show() {
   document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === id));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
   document.querySelectorAll(".tabbar a").forEach(a => a.classList.toggle("active", a.dataset.tabs.split(" ").includes(id)));
+  setCrumb(id);
   if (id === "overview" || id === "ai") refreshStatus();
   if (id === "overview" && !IS_USER) loadOverview();
   if (id === "schedule" || id === "tasks") loadSchedule();
@@ -1560,31 +1786,67 @@ function profileChecks(p) {
   const c = [];
   c.push(!p.bot ? ["bad", tr("Bot"), tr("No Telegram bot"), "telegram"]
     : !p.bot.ready ? ["warn", tr("Bot"), tr("{bot}: token or chat missing", { bot: esc(p.bot.name) }), "telegram"]
-    : ["ok", tr("Bot"), esc(p.bot.name), "telegram"]);
+    : ["ok", tr("Bot"), esc(p.bot.name), "telegram", esc(p.bot.name)]);
   const t = p.profile_text;
   c.push(!t.exists ? ["bad", tr("Profile text"), tr("Missing"), "search"] : t.is_template ? ["warn", tr("Profile text"), tr("Still the template"), "search"]
     : ["ok", tr("Profile text"), tr("Filled in"), "search"]);
   const s = p.schedule;
-  c.push(s && s.scheduled ? ["ok", tr("Schedule"), tr("Every day at {time}, next {next}", { time: esc(s.time), next: esc(s.next || "?") }), "schedule"]
+  c.push(s && s.scheduled ? ["ok", tr("Schedule"), tr("Every day at {time}, next {next}", { time: esc(s.time), next: esc(s.next || "?") }), "schedule", esc(s.time)]
     : ["bad", tr("Schedule"), tr("No scheduled run"), "schedule"]);
   if (p.finn.on) c.push(p.finn.shared ? ["warn", tr("Finn alert"), tr("No alert name: this profile reads every Finn alert email"), "search"]
-    : ["ok", tr("Finn alert"), p.finn.subject ? esc(p.finn.subject) : tr("Every Finn alert (only profile)"), "search"]);
+    : ["ok", tr("Finn alert"), p.finn.subject ? esc(p.finn.subject) : tr("Every Finn alert (only profile)"), "search", p.finn.subject ? esc(p.finn.subject) : ""]);
   c.push(p.cv.uploaded ? ["ok", tr("CV"), p.cv.facts ? tr("Uploaded and read") : tr("Uploaded, not read yet"), "search"]
     : ["off", tr("CV"), tr("None: the application kit has no CV facts"), "search"]);
-  c.push(p.cold ? ["ok", tr("Cold start"), tr("{date}: {n} interesting ad(s)", { date: esc(p.cold.finished), n: p.cold.n }), "cold"]
+  c.push(p.cold ? ["ok", tr("Cold start"), tr("{date}: {n} interesting ad(s)", { date: esc(p.cold.finished), n: p.cold.n }), "cold",
+    tr("{n} ads, {date}", { n: p.cold.n, date: esc(dayShort(p.cold.finished)) })]
     : ["off", tr("Cold start"), tr("Never run"), "cold"]);
   return c;
 }
-function profileCard(p) {
-  const s = p.schedule, w = p.week || {};
-  const stat = (n, label) => `<div class="stat"><b>${n ?? 0}</b><span>${esc(label)}</span></div>`;
+const TONES = ["sage", "sky", "rose", "neutral"];
+const initials = s => (String(s || "").match(/[\p{L}\p{N}]+/gu) || ["?"]).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+function dayShort(s) {
+  const d = new Date(String(s || "").replace(" ", "T"));
+  return isNaN(d) ? String(s || "") : d.toLocaleDateString(UI === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short" });
+}
+const needsYou = p => profileChecks(p).some(x => x[0] === "bad" || x[0] === "warn");
+function profileCard(p, i) {
+  const s = p.schedule, w = p.week || {}, pid = esc(p.id);
+  const go = section => `href="#${section}" onclick="goProfile('${pid}', '${section}'); return false"`;
+  const rows = profileChecks(p).map(([state, what, text, section, short]) => {
+    const tip = esc(String(text).replace(/<[^>]*>/g, ""));
+    const right = state === "ok"
+      ? (short ? `<span class="cval notr" title="${tip}">${short}</span>` : `<span class="cval"></span>`)
+      : `<a class="cfix" ${go(section)} title="${tip}">${esc(tr("Fix"))}${icon("arrow")}</a>`;
+    return `<div class="crow"><span class="cind ${state}">${state === "ok" ? icon("check") : ""}</span><span>${esc(what)}</span>${right}</div>`;
+  }).join("");
+  const bad = profileChecks(p).some(x => x[0] === "bad"), warn = needsYou(p);
+  const status = bad ? ["bad", tr("Not ready")] : warn ? ["warn", tr("Needs attention")] : ["good", tr("Ready to go")];
+  const sub = [p.candidate && p.candidate !== p.name ? esc(p.candidate) : "", s && s.last ? tr("Last run: {last}", { last: esc(lastRun(s)) }) : tr("No run yet.")]
+    .filter(Boolean).join(" · ");
+  const num = (n, label) => `<div><b>${n ?? 0}</b><span>${esc(label)}</span></div>`;
   return `<div class="card pcard${p.id === PROFILE ? " current" : ""}">
-    <div class="pcard-head"><div><b class="notr">${esc(p.name)}</b>${p.id === PROFILE ? ` <span class="badge none">${tr("selected")}</span>` : ""}
-      <div class="hint">${s && s.last ? tr("Last run: {last}", { last: esc(lastRun(s)) }) : tr("No run yet.")}</div></div>
-      <button onclick="goProfile('${esc(p.id)}', 'prefs')">${tr("Open")}</button></div>
-    <div class="mini">${stat(w.sent, tr("sent (7 days)"))}${stat(w.kept, tr("kept"))}${stat(w.rejected, tr("rejected"))}</div>
-    <ul class="checks">${profileChecks(p).map(x => liP(x[0], x[1], x[2], p.id, x[3])).join("")}</ul>
+    <div class="pc-head"><span class="avatar tone-${TONES[i % TONES.length]} notr">${esc(initials(p.name))}</span>
+      <div><b class="notr">${esc(p.name)}</b>${p.id === PROFILE ? ` <span class="badge none">${tr("selected")}</span>` : ""}<div class="hint">${sub}</div></div>
+      <a class="pc-open" ${go("prefs")} title="${esc(tr("Open"))}">${icon("open")}</a></div>
+    <span class="status ${status[0]}"><span class="sdot"></span>${esc(status[1])}</span>
+    <div class="clist">${rows}</div>
+    <div class="pc-stats">${num(w.sent, tr("Sent"))}${num(w.kept, tr("Kept"))}${num(w.rejected, tr("Rejected"))}<span class="countlabel">${esc(tr("7 days"))}</span></div>
+    <a class="pc-foot" ${go("history")}>${esc(tr("View history"))}${icon("arrow")}</a>
   </div>`;
+}
+function overviewHead(rows) {
+  const h = new Date().getHours();
+  $("ovHello").textContent = tr(h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+  $("ovDate").textContent = new Date().toLocaleDateString(UI === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const sum = k => rows.reduce((a, p) => a + ((p.week || {})[k] || 0), 0);
+  const attention = rows.filter(needsYou).length;
+  const tile = (label, value, ic, tone, hint) => `<div class="metric"><div class="metric-top"><span>${esc(label)}</span><span class="metric-ic tone-${tone}">${icon(ic)}</span></div><b>${value}</b><div class="hint">${hint}</div></div>`;
+  $("ovMetrics").innerHTML =
+    tile(tr("Profiles"), rows.length, "profiles", "sage", attention ? tr("{n} need(s) attention", { n: attention }) : tr("All ready")) +
+    tile(tr("Ads sent"), sum("sent"), "sent", "sky", tr("Last 7 days")) +
+    tile(tr("Kept"), sum("kept"), "kept", "sage", tr("Last 7 days")) +
+    tile(tr("Rejected"), sum("rejected"), "rejected", "rose", tr("Last 7 days"));
+  $("ovCount").textContent = tr("{n} profile(s)", { n: rows.length });
 }
 let overviewRows = [];
 async function loadOverview() {
@@ -1592,6 +1854,7 @@ async function loadOverview() {
     const r = await api("/api/overview");
     overviewRows = r.profiles;
     $("profileCards").innerHTML = r.profiles.map(profileCard).join("");
+    overviewHead(r.profiles);
   } catch (e) { $("profileCards").innerHTML = `<div class="card">${esc(e.message)}</div>`; }
 }
 
@@ -2182,6 +2445,8 @@ $("profile").addEventListener("input", () => { profileEdited = true; });
 $("logoutLink").hidden = !REMOTE;
 $("menuLogout").hidden = !REMOTE;
 if (REMOTE && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+decorate();
+themeState();
 translatePage();
 loadSettings().catch(e => toast(e.message));
 loadProfile().catch(e => toast(e.message));

@@ -1105,15 +1105,15 @@ CODE_FORM = """<form method="post" action="/login"><h1>%(title)s</h1>
 <button type="submit">%(button)s</button>%(note)s<a href="/logout" style="display:block;margin-top:14px;text-align:center;color:inherit">%(restart)s</a></form></body></html>"""
 LOGIN_PAGE = """<!doctype html><html lang="%(lang)s"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>%(title)s</title>
-<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#2f6fdb">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#2f6b5e">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<style>:root{--bg:#f6f7f9;--panel:#fff;--text:#1d2330;--line:#e2e5eb;--accent:#2f6fdb;--bad:#c53030}
-@media (prefers-color-scheme: dark){:root{--bg:#14171c;--panel:#1c2028;--text:#e6e9ef;--line:#2c323d;--accent:#6b9bff;--bad:#ff7b72}}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+<style>:root{--bg:#f7f9f8;--panel:#fff;--text:#2b3632;--line:#e3e8e6;--accent:#2f6b5e;--bad:#c2412d}
+@media (prefers-color-scheme: dark){:root{--bg:#161b19;--panel:#1d2421;--text:#e5ebe8;--line:#323c38;--accent:#6cc2a4;--bad:#f08a7a}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "DM Sans",system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
 form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;width:min(360px,calc(100vw - 32px));box-sizing:border-box}
 h1{font-size:20px;margin:0 0 16px} label{display:block;font-weight:600;margin-bottom:6px}
 input{width:100%%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
-button{margin-top:14px;width:100%%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600}
+button{margin-top:14px;width:100%%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:var(--panel);font:inherit;font-weight:600}
 p{color:var(--bad);margin:12px 0 0}</style></head><body>
 <form method="post" action="/login"><h1>%(title)s</h1>
 <label for="un">%(user)s</label><input id="un" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required>
@@ -1431,7 +1431,7 @@ def tailscale_serve():
 @app.get("/manifest.webmanifest")
 def manifest():
     data = dict(name="Job Alerts", short_name="Job Alerts", start_url="/", scope="/", display="standalone",
-                background_color="#14171c", theme_color="#2f6fdb",
+                background_color="#161b19", theme_color="#2f6b5e",
                 icons=[{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
                        {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}])
     return json.dumps(data), 200, {"Content-Type": "application/manifest+json"}
