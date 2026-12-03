@@ -1766,9 +1766,11 @@ function renderCold(s) {
   $("coldStop").hidden = !(s.running || st === "ready");
   const who = (s.profile_name || s.params) ? ` (${[((s.params || {}).platform || "").toUpperCase().replace("FINN", "Finn"), s.profile_name].filter(Boolean).join(", ")})` : "";
   if (st === "gathering") msg("coldMsg", "info", tr("Looking for the ads…") + who + (s.step ? " " + s.step : ""));
-  else if (st === "ready") msg("coldMsg", s.estimate.ads ? "ok" : "info", s.estimate.ads
+  else if (st === "ready") msg("coldMsg", "info", s.estimate.ads
     ? tr("{ads} ads to sort{who} ({found} found, {already} already sorted before): about {calls} AI call(s), about {minutes} min. It uses the Claude subscription like the daily runs.", { ads: s.estimate.ads, who, found: s.found, already: s.already_sorted, calls: s.estimate.calls, minutes: s.estimate.minutes })
       + (s.estimate.pages ? " " + tr("About {pages} promising Finn ads will be read in full.", { pages: s.estimate.pages }) : "")
+      + " " + (mine ? tr("Nothing is sorted or sent yet: click \"Sort them and send the summary\".")
+                    : tr("Nothing is sorted or sent yet: choose the profile {name} at the top to start it.", { name: s.profile_name || s.profile }))
     : tr("Nothing new to sort{who}: {found} found, all already sorted before.", { who, found: s.found }));
   else if (st === "sorting") msg("coldMsg", "info", tr("Sorting{who}: {done} of {total} ads…", { who, done: (s.progress || {}).done || 0, total: (s.progress || {}).total || 0 }) + ((s.progress || {}).step ? " (" + tr((s.progress || {}).step) + ")" : ""));
   else if (st === "done") msg("coldMsg", "ok", tr("Done{who}: {n} interesting ad(s), summary sent on Telegram.", { who, n: (s.results || []).length }));

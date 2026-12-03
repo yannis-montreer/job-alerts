@@ -637,5 +637,7 @@
   "About {pages} promising Finn ads will be read in full.": "Environ {pages} annonces Finn prometteuses seront lues en entier.",
   "pre-sorting the Finn cards": "pré-tri des vignettes Finn",
   "reading the promising Finn ads": "lecture des annonces Finn prometteuses",
-  "sorting": "tri"
+  "sorting": "tri",
+  "Nothing is sorted or sent yet: click \"Sort them and send the summary\".": "Rien n'est encore trié ni envoyé : cliquez sur « Les trier et envoyer le récapitulatif ».",
+  "Nothing is sorted or sent yet: choose the profile {name} at the top to start it.": "Rien n'est encore trié ni envoyé : choisissez le profil {name} en haut pour le lancer."
 }
