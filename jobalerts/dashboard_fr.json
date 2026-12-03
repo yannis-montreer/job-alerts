@@ -626,7 +626,6 @@
   "{ads} ads to sort{who} ({found} found, {already} already sorted before): about {calls} AI call(s), about {minutes} min. It uses the Claude subscription like the daily runs.": "{ads} annonces à trier{who} ({found} trouvées, {already} déjà triées avant) : environ {calls} appel(s) à l'IA, environ {minutes} min. Cela utilise l'abonnement Claude comme les envois quotidiens.",
   "Nothing new to sort{who}: {found} found, all already sorted before.": "Rien de nouveau à trier{who} : {found} trouvées, toutes déjà triées avant.",
   "Sorting{who}: {done} of {total} ads…": "Tri{who} : {done} sur {total} annonces…",
-  "Done{who}: {n} interesting ad(s), summary sent on Telegram.": "Terminé{who} : {n} offre(s) intéressante(s), récapitulatif envoyé sur Telegram.",
   "Failed: {err}": "Échec : {err}",
   "Stopped. The ads already sorted are kept.": "Arrêté. Les annonces déjà triées sont gardées.",
   "No ad at or above the minimum score.": "Aucune annonce au score minimum ou plus.",
@@ -639,5 +638,6 @@
   "reading the promising Finn ads": "lecture des annonces Finn prometteuses",
   "sorting": "tri",
   "Nothing is sorted or sent yet: click \"Sort them and send the summary\".": "Rien n'est encore trié ni envoyé : cliquez sur « Les trier et envoyer le récapitulatif ».",
-  "Nothing is sorted or sent yet: choose the profile {name} at the top to start it.": "Rien n'est encore trié ni envoyé : choisissez le profil {name} en haut pour le lancer."
+  "Nothing is sorted or sent yet: choose the profile {name} at the top to start it.": "Rien n'est encore trié ni envoyé : choisissez le profil {name} en haut pour le lancer.",
+  "Done{who}: {n} interesting ad(s) in the period ({new} sorted now, 🆕), summary sent on Telegram.": "Terminé{who} : {n} offre(s) intéressante(s) sur la période ({new} triée(s) maintenant, 🆕), résumé envoyé sur Telegram."
 }

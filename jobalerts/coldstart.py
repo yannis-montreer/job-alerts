@@ -167,7 +167,8 @@ def gather(con, p, days: int, platform: str, progress=lambda text: None) -> dict
         "SELECT uuid, first_seen FROM ads WHERE uuid IN (%s)" % ",".join("?" * len(found)), found)} if found else {}
     todo = sorted((u for u in found if u not in sorted_before), key=lambda u: newest.get(u, ""), reverse=True)[:MAX_ADS]
     already = len(found) - len([u for u in found if u not in sorted_before])
-    return dict(found=len(found), already_sorted=already, todo=todo, estimate=estimate(con, platform, todo),
+    return dict(found=len(found), already_sorted=already, todo=todo, found_ids=found,
+                estimate=estimate(con, platform, todo),
                 teasers={u: teasers[u] for u in todo if u in teasers})
 
 
@@ -230,10 +231,13 @@ def sort(con, p, todo, min_score: int, extra: str = "", teasers: dict | None = N
         con.executemany("UPDATE matches SET sent_at=? WHERE profile_id=? AND uuid=? AND triaged_at IS NOT NULL "
                         "AND sent_at IS NULL", [(db.now_iso(), p.id, u) for u in todo])
         con.commit()
-    return recap(con, p, todo, min_score)
+    return recap(con, p, todo, min_score, new=todo)
 
 
-def recap(con, p, uuids, min_score: int) -> list[dict]:
+def recap(con, p, uuids, min_score: int, new=()) -> list[dict]:
+    """The interesting ads among uuids; new = the ones this cold start sorted (the others were
+    sorted, and sent, before)."""
+    new = set(new)
     if not uuids:
         return []
     sql = (telegram.MATCH_SELECT + " WHERE m.profile_id=? AND m.relevant=1 AND m.score>=? AND m.uuid IN (%s)"
@@ -242,7 +246,8 @@ def recap(con, p, uuids, min_score: int) -> list[dict]:
         sql += " AND NOT coalesce(m.norwegian_required, 0)"
     rows = con.execute(sql + " ORDER BY m.score DESC, a.first_seen DESC", (p.id, min_score, *uuids)).fetchall()
     return [dict(uuid=r["uuid"], title=r["title"], employer=r["employer"], municipal=r["municipal"], url=r["url"],
-                 score=r["score"], summary=r["summary"], norwegian_required=r["norwegian_required"], source=r["source"])
+                 score=r["score"], summary=r["summary"], norwegian_required=r["norwegian_required"], source=r["source"],
+                 new=r["uuid"] in new)
             for r in rows]
 
 
@@ -253,9 +258,12 @@ def send_summary(p, results: list[dict], sorted_n: int, days: int, platform: str
         if not results:
             telegram.send_text(t("coldstart_none", n=sorted_n, days=days, source=NAMES.get(platform, platform)), bot=bot)
             return
-        chunk = [t("coldstart_title", n=len(results), total=sorted_n, days=days, source=NAMES.get(platform, platform))]
+        chunk = [t("coldstart_title", n=len(results), total=sorted_n, days=days, source=NAMES.get(platform, platform),
+                   new=sum(1 for ad in results if ad.get("new")))]
         for ad in results:
             line = telegram.format_digest_line(ad)
+            if ad.get("new"):
+                line = line.replace("• ", "• 🆕 ", 1)
             if len("\n".join(chunk + [line])) > 3900:
                 telegram.api("sendMessage", bot=bot, chat_id=telegram.chat_id(bot), text="\n".join(chunk),
                              parse_mode="HTML", link_preview_options={"is_disabled": True})
@@ -290,12 +298,14 @@ def run_phase(phase: str) -> int:
             else:
                 todo = state.get("todo") or []
                 update(status="sorting", pid=os.getpid(), progress=dict(done=0, total=len(todo)))
-                results = sort(con, p, todo, int(params["min_score"]), params.get("extra", ""), state.get("teasers"),
-                               progress=lambda done, total, step="": update(progress=dict(done=done, total=total, step=step)))
+                sort(con, p, todo, int(params["min_score"]), params.get("extra", ""), state.get("teasers"),
+                     progress=lambda done, total, step="": update(progress=dict(done=done, total=total, step=step)))
+                # the whole period, not only what was sorted now: the rest was sorted (and sent) before
+                results = recap(con, p, state.get("found_ids") or todo, int(params["min_score"]), new=todo)
                 send_summary(p, results, len(todo), int(params["days"]), params.get("platform", "nav"))
                 update(status="done", results=results, finished=datetime.now().strftime("%Y-%m-%d %H:%M"))
                 logs.audit("Cold start finished", who="system", profile=p.name or p.id,
-                           result=f"{len(results)} interesting of {len(todo)} sorted")
+                           result=f"{len(results)} interesting in the period, {len(todo)} sorted now")
         return 0
     except Exception as e:
         log.error("Cold start failed:\n%s", scrub(traceback.format_exc()))

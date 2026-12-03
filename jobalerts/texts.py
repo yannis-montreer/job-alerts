@@ -12,8 +12,9 @@ TEXTS = {
         "see_ad": "View the ad",
         "digest_title": "📋 <b>Also possible today ({n})</b>, weaker matches, no buttons:",
         "none_today": "No new relevant ads today ({n} ad(s) analysed).",
-        "coldstart_title": "🔭 <b>Cold start {source}: {n} interesting ad(s)</b> among {total} sorted (still open, last {days} days):",
-        "coldstart_none": "🔭 Cold start {source}: no interesting ad among the {n} sorted (last {days} days).",
+        "coldstart_title": "🔭 <b>Cold start {source}: {n} interesting ad(s)</b> still open from the last {days} days. "
+                           "🆕 = sorted now ({new} of {total}); the others were already sent to you:",
+        "coldstart_none": "🔭 Cold start {source}: no interesting ad still open from the last {days} days ({n} sorted now).",
         "source_failed": "⚠️ {source} source failed (other sources and sorting OK): {err}",
         "login_expiry": "⚠️ The Claude login on this computer expires in {days} day(s). "
                         'Renew it: & "$env:USERPROFILE\\.local\\bin\\claude.exe" auth login',
@@ -55,8 +56,9 @@ TEXTS = {
         "see_ad": "Voir l'offre",
         "digest_title": "📋 <b>Aussi possible aujourd'hui ({n})</b>, correspondances plus faibles, sans boutons :",
         "none_today": "Aucune nouvelle offre pertinente aujourd'hui ({n} annonce(s) analysée(s)).",
-        "coldstart_title": "🔭 <b>Démarrage à froid {source} : {n} offre(s) intéressante(s)</b> parmi {total} triées (encore ouvertes, {days} derniers jours) :",
-        "coldstart_none": "🔭 Démarrage à froid {source} : aucune offre intéressante parmi les {n} triées ({days} derniers jours).",
+        "coldstart_title": "🔭 <b>Démarrage à froid {source} : {n} offre(s) intéressante(s)</b> encore ouvertes, des {days} derniers jours. "
+                           "🆕 = triée maintenant ({new} sur {total}) ; les autres vous ont déjà été envoyées :",
+        "coldstart_none": "🔭 Démarrage à froid {source} : aucune offre intéressante encore ouverte des {days} derniers jours ({n} triées maintenant).",
         "source_failed": "⚠️ Source {source} en échec (autres sources et tri OK) : {err}",
         "login_expiry": "⚠️ Le login Claude de cet ordinateur expire dans {days} jour(s). "
                         'Relancer : & "$env:USERPROFILE\\.local\\bin\\claude.exe" auth login',

@@ -77,6 +77,16 @@ def test_already_sorted_ads_are_not_sorted_again(con, cold):
     assert "seen1" not in r["todo"] and r["already_sorted"] == 1
 
 
+def test_the_summary_covers_the_whole_period_not_only_what_was_sorted_now(con, cold):
+    db.add_match(con, "p1", "seen1")
+    con.execute("UPDATE matches SET triaged_at='2026-11-30', score=5, relevant=1, sent_at='2026-11-30' WHERE uuid='seen1'")
+    con.commit()
+    r = coldstart.gather(con, cold, 14, "nav")
+    assert "seen1" in r["found_ids"]
+    results = coldstart.recap(con, cold, r["found_ids"], 3, new=r["todo"])
+    assert [(a["uuid"], a["new"]) for a in results] == [("seen1", False)]  # sorted and sent before: listed, not 🆕
+
+
 def fake_ai(prompts):
     def call(prompt):
         prompts.append(prompt)
@@ -99,10 +109,10 @@ def test_sort_in_batches_marks_sent_and_sends_one_summary(con, cold, monkeypatch
     with profiles.use(cold):
         assert telegram.pending_ads(con) == ([], [])
     coldstart.send_summary(cold, results, len(todo), 14, "nav")
-    assert len(sent) == 1 and "Cold start NAV: 3 interesting ad(s)" in sent[0] and "among 3 sorted" in sent[0]
+    assert len(sent) == 1 and "Cold start NAV: 3 interesting ad(s)" in sent[0] and "sorted now (3 of 3)" in sent[0] and sent[0].count("🆕") == 4
     sent.clear()
     coldstart.send_summary(cold, [], 3, 14, "finn")
-    assert "Cold start Finn: no interesting ad among the 3 sorted" in sent[0]
+    assert "Cold start Finn: no interesting ad still open from the last 14 days (3 sorted now)" in sent[0]
 
 
 CARDS = [dict(code="101", title="Sales rep", employer="Acme", location="Oslo - Ullern", teaser="B2B software sales",

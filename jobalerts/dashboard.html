@@ -1773,7 +1773,7 @@ function renderCold(s) {
                     : tr("Nothing is sorted or sent yet: choose the profile {name} at the top to start it.", { name: s.profile_name || s.profile }))
     : tr("Nothing new to sort{who}: {found} found, all already sorted before.", { who, found: s.found }));
   else if (st === "sorting") msg("coldMsg", "info", tr("Sorting{who}: {done} of {total} ads…", { who, done: (s.progress || {}).done || 0, total: (s.progress || {}).total || 0 }) + ((s.progress || {}).step ? " (" + tr((s.progress || {}).step) + ")" : ""));
-  else if (st === "done") msg("coldMsg", "ok", tr("Done{who}: {n} interesting ad(s), summary sent on Telegram.", { who, n: (s.results || []).length }));
+  else if (st === "done") msg("coldMsg", "ok", tr("Done{who}: {n} interesting ad(s) in the period ({new} sorted now, 🆕), summary sent on Telegram.", { who, n: (s.results || []).length, new: (s.results || []).filter(a => a.new).length }));
   else if (st === "failed") msg("coldMsg", "bad", tr("Failed: {err}", { err: s.error || "?" }));
   else if (st === "stopped") msg("coldMsg", "info", tr("Stopped. The ads already sorted are kept."));
   else msg("coldMsg", "info", "");
@@ -1782,7 +1782,7 @@ function renderCold(s) {
   if (st === "done") {
     $("coldRecapInfo").textContent = `${s.profile_name} · ${s.finished || ""}`;
     $("coldRecap").innerHTML = res.length ? "<table>" + res.map(a =>
-      `<tr><td class="notr"><b>${a.score}/5</b></td><td class="notr"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br><span class="hint">${esc(a.employer || "?")} · ${esc(a.municipal || "?")}${a.norwegian_required ? " · 🇳🇴" : ""}</span><br>${esc(a.summary || "")}</td></tr>`).join("") + "</table>"
+      `<tr><td class="notr"><b>${a.score}/5</b>${a.new ? " 🆕" : ""}</td><td class="notr"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br><span class="hint">${esc(a.employer || "?")} · ${esc(a.municipal || "?")}${a.norwegian_required ? " · 🇳🇴" : ""}</span><br>${esc(a.summary || "")}</td></tr>`).join("") + "</table>"
       : tr("No ad at or above the minimum score.");
   }
   clearTimeout(coldTimer);
