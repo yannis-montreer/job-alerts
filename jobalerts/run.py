@@ -2,6 +2,9 @@
 
   python -m jobalerts.run                 full run (clicks -> NAV, Finn, LinkedIn -> sorting -> send)
   python -m jobalerts.run --collect-only  catch-up run: only reads Telegram clicks and replies
+  python -m jobalerts.run --mail-only     early email read: saves the ads of the Finn / LinkedIn alert
+                                          emails (and moves them to the Trash when that is on); no
+                                          sorting, no message: the profiles' runs do that later
   add --console to also log to the console
 
 On failure: full log in logs/jobalerts-<day>.log, error message on Telegram, exit code 1.
@@ -79,6 +82,20 @@ def run_profile(con, p) -> int:
         if sent == 0:
             telegram.send_text(t("none_today", n=analysed))
         return analysed
+
+
+def mail_only() -> int:
+    """Read the alert emails now and save their ads; sorting and sending wait for the profiles' runs.
+    A failure is logged; the next run reads the same emails again and reports it on Telegram."""
+    con = db.connect()
+    code = 0
+    for name, module in (("Finn", finn), ("LinkedIn", linkedin)):
+        try:
+            module.fetch_new_ads(con)
+        except Exception:
+            code = 1
+            logging.error("%s failed:\n%s", name, scrub(traceback.format_exc()))
+    return code
 
 
 def run(collect_only: bool, profile_id: str | None = None) -> int:
@@ -187,24 +204,29 @@ class RunLock:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--collect-only", action="store_true")
+    ap.add_argument("--mail-only", action="store_true", help="only read the alert emails and save their ads")
     ap.add_argument("--console", action="store_true", help="also log to the console")
     ap.add_argument("--profile", help="sort and send for this profile only (e.g. p2)")
     args = ap.parse_args(argv)
     setup_logging(args.console)
-    mode = "catch-up" if args.collect_only else ("full" + (f" {args.profile}" if args.profile else ""))
+    mode = "catch-up" if args.collect_only else "email read" if args.mail_only else (
+        "full" + (f" {args.profile}" if args.profile else ""))
     logging.info("=== %s run ===", mode)
     if not args.collect_only:  # catch-up runs (every few minutes) would only add noise
         logs.audit("Run started", who="system", mode=mode)
     try:
         if args.collect_only:
             code = run(True)
+        elif args.mail_only:
+            with RunLock():
+                code = mail_only()
         else:
             with RunLock():
                 code = run(False, args.profile)
         logging.info("=== %s run done ===", mode)
         if not args.collect_only:
             logs.audit("Run finished", who="system", mode=mode,
-                       result="ok" if code == 0 else "failed (a profile failed: see Runs log)")
+                       result="ok" if code == 0 else "failed (see Runs log)")
         return code
     except Exception as e:
         logging.error("%s run failed:\n%s", mode, scrub(traceback.format_exc()))

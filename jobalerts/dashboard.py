@@ -66,11 +66,12 @@ PLAIN_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "TELEGRAM_CHAT_ID", "GMAIL_ADDRESS",
               "FINN_FETCH_PAGES", "FINN_CONTACT_EMAIL",
               "NORWEGIAN_REQUIRED", "MESSAGE_MIN_SCORE", "DIGEST_MIN_SCORE",
               "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "GMAIL_LINKEDIN_LABEL", "DASHBOARD_LANGUAGE",
+              "FINN_TRASH_READ", "LINKEDIN_TRASH_READ",
               "MIDDLEMAN_SITES"}
 # Settings of the selected profile (profiles.json) or of its bot, not of .env.
 PROFILE_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "MESSAGE_MIN_SCORE", "DIGEST_MIN_SCORE", "NORWEGIAN_REQUIRED",
                 "GMAIL_FINN_LABEL", "FINN_SUBJECT", "GMAIL_LINKEDIN_LABEL", "TELEGRAM_CHAT_ID", "PROFILE_NAME", "BOT", "BOT_NAME"}
-BOOL_KEYS = {"FINN_FETCH_PAGES", "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN"}
+BOOL_KEYS = {"FINN_FETCH_PAGES", "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "FINN_TRASH_READ", "LINKEDIN_TRASH_READ"}
 AREA_GROUPS = {
     "Oslo": ["OSLO"],
     "Akershus": sorted(config.AKERSHUS),
@@ -273,7 +274,7 @@ def _audit(resp):
 
 
 AUDIT_LABELS = {
-    "/login": "Login", "/api/settings": "Settings saved", "/api/profile": "Profile text saved",
+    "/login": "Login", "/api/schedule/mailread": "Early email read changed", "/api/settings": "Settings saved", "/api/profile": "Profile text saved",
     "/api/preferences": "Preferences saved", "/api/schedule": "Schedule changed", "/api/run": "Run started from the dashboard",
     "/api/profiles": "Profile created", "/api/profiles/delete": "Profile deleted", "/api/bots": "Bot added (by a user)",
     "/api/bots/add": "Bot added", "/api/bots/update": "Bot changed", "/api/bots/assign": "Bot alerts changed",
@@ -485,7 +486,8 @@ def list_tasks() -> list[dict]:
         args = t.get("args") or ""
         m = re.search(r"--profile\s+(\S+)", args)
         t["profile"] = m.group(1) if m else None
-        t["kind"] = "catch-up" if "--collect-only" in args else ("profile" if m else "full run")
+        t["kind"] = ("catch-up" if "--collect-only" in args else "email read" if "--mail-only" in args
+                     else "profile" if m else "full run")
     return data
 
 
@@ -515,6 +517,7 @@ def schedule_state(tasks=None) -> dict:
     legacy = [t for t in tasks if t["kind"] == "full run"]
     by_profile = {t["profile"]: t for t in tasks if t["kind"] == "profile"}
     catchup = next((t for t in tasks if t["kind"] == "catch-up"), None)
+    early = next((t for t in tasks if t["kind"] == "email read"), None)
     rows = []
     for p in profiles.all_profiles():
         task = by_profile.get(p.id) or (legacy[0] if legacy else None)
@@ -522,6 +525,7 @@ def schedule_state(tasks=None) -> dict:
                          scheduled=bool(task), next=(task or {}).get("next", ""), last=(task or {}).get("last", ""),
                          result=(task or {}).get("result")))
     return dict(profiles=rows, catchup=catchup and {k: catchup[k] for k in ("start", "every", "next", "last", "result")},
+                mailread=early and {k: early[k] for k in ("start", "next", "last", "result")},
                 dashboard=service_running())
 
 
@@ -1603,6 +1607,28 @@ def save_catchup():
         if t["kind"] == "catch-up" and t["name"] != name:
             schedule_task(t["name"], remove=True)
     schedule_task(name, "-m jobalerts.run --collect-only", start, every_minutes=10, for_hours=hours, limit_minutes=5)
+    return jsonify(ok=True, **schedule_state())
+
+
+@app.post("/api/schedule/mailread")
+def save_mailread():
+    """The early email read, shared by every profile: {"start": "06:00"} or {"off": true}."""
+    body = request.get_json(force=True) or {}
+    name = f"{TASK_PREFIX}-EmailRead"
+    old = [t for t in list_tasks() if t["kind"] == "email read"]
+    if body.get("off"):
+        for t in old:
+            schedule_task(t["name"], remove=True)
+        return jsonify(ok=True, **schedule_state())
+    start = str(body.get("start", "06:00")).strip()
+    if not HHMM.fullmatch(start):
+        raise UserError("Time must be HH:MM")
+    if not PYTHONW.exists():
+        raise UserError(f"Virtual environment not found: {PYTHONW}")
+    for t in old:
+        if t["name"] != name:
+            schedule_task(t["name"], remove=True)
+    schedule_task(name, "-m jobalerts.run --mail-only", start, limit_minutes=15)
     return jsonify(ok=True, **schedule_state())
 
 

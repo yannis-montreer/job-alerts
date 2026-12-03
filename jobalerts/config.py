@@ -44,6 +44,9 @@ def _env_bool(name: str, default: bool) -> bool:
 SOURCE_NAV = _env_bool("SOURCE_NAV", True)
 SOURCE_FINN = _env_bool("SOURCE_FINN", True)
 SOURCE_LINKEDIN = _env_bool("SOURCE_LINKEDIN", False)
+# Move the alert emails to Gmail's Trash once read and their ads saved (default: leave them)
+FINN_TRASH_READ = _env_bool("FINN_TRASH_READ", False)
+LINKEDIN_TRASH_READ = _env_bool("LINKEDIN_TRASH_READ", False)
 
 # Finn ad pages: OFF by default. Finn's terms forbid automated access without written
 # permission; turn this on only if Finn gave YOU written permission (see README).

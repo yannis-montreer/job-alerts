@@ -105,5 +105,8 @@ def fetch_new_ads(con, profile_list=None):
                 for p in wanted:
                     db.add_match(con, p.id, uuid)
         db.set_meta(con, key, db.now_iso())
+        if config.LINKEDIN_TRASH_READ:
+            stats["trashed"] = stats.get("trashed", 0) + mail.trash_read(
+                con, box, [getattr(t, "uid", "") for t in texts], "LinkedIn")
     log.info("LinkedIn: %s", stats)
     return new_ads, stats

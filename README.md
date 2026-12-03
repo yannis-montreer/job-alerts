@@ -287,7 +287,17 @@ read your clicks before the script does.
    Optionally, filter the alerts into a Gmail label and set `GMAIL_FINN_LABEL`, or give each
    profile the subject of its own alert emails (see Profiles above).
 
-The script reads only emails from `agent@finn.no`, in read-only mode. By default it **does not
+**Cleaning up the alert emails (optional).** *Sources → Finn → Move the Finn alert emails to
+Gmail's Trash once read* (`FINN_TRASH_READ=true`; `LINKEDIN_TRASH_READ` for LinkedIn): after each
+read, the alert emails whose ads are saved go to Gmail's Trash (emptied by Gmail after 30 days).
+Someone else's Finn alert (a subject no profile asked for) is never moved; if the move fails, the
+emails stay and are tried again at the next read. *Schedule → Early email read* adds a run that
+only reads the alert emails and saves their ads, e.g. at 06:00
+(`python -m jobalerts.run --mail-only`, task `JobAlerts-EmailRead`); sorting and messages stay
+at each profile's time. To avoid the phone's Gmail notifications as well, have a Gmail filter
+put the alerts under a label with "Skip the Inbox", and set that label in Sources.
+
+The script reads only emails from `agent@finn.no`, read-only unless the move to the Trash is on. By default it **does not
 download any finn.no page**: Finn's terms and robots.txt forbid automated access without written
 permission. Finn ads then arrive with a "limited preview" note; open the link to read them.
 

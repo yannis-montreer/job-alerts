@@ -81,12 +81,15 @@ def fetch_new_ads(con, profile_list=None):
     new_ads = []
     for box, group in mail.by_mailbox(profile_list or profiles.all_profiles(), "finn_mailbox").items():
         key = f"finn_last_success:{box}"
-        for subject, text in mail.alert_messages(ALERT_SENDER, box, mail.since_for(con, key, "finn_last_success")):
+        done = []  # emails whose ads are all saved: these may go to the Trash
+        for message in mail.alert_messages(ALERT_SENDER, box, mail.since_for(con, key, "finn_last_success")):
+            subject, text = message
             readers = [p for p in group if p.wants_finn_email(subject)]  # whose alert this is
-            if not readers:
+            if not readers:  # someone else's Finn alert: never moved
                 stats["other_alerts"] += 1
                 continue
             stats["emails"] += 1
+            done.append(getattr(message, "uid", ""))
             for ad in parse_alert_text(text):
                 stats["ads"] += 1
                 uuid = f"finn:{ad['code']}"
@@ -111,6 +114,8 @@ def fetch_new_ads(con, profile_list=None):
                 for p in wanted:
                     db.add_match(con, p.id, uuid)
         db.set_meta(con, key, db.now_iso())
+        if config.FINN_TRASH_READ:
+            stats["trashed"] = stats.get("trashed", 0) + mail.trash_read(con, box, done, "Finn")
     if config.FINN_FETCH_PAGES and new_ads:
         stats["pages"] = fetch_descriptions(con, new_ads)
     log.info("Finn: %s", stats)

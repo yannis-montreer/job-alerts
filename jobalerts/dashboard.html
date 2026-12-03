@@ -495,8 +495,10 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <input type="text" id="GMAIL_FINN_LABEL">
     <label for="FINN_SUBJECT">Subject of this profile's Finn alert emails <span class="hint">only the emails whose subject contains this text, e.g. "Nye annonser: Job alert Anna". Empty = every Finn alert.</span></label>
     <input type="text" id="FINN_SUBJECT" maxlength="120">
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="FINN_TRASH_READ"> Move the Finn alert emails to Gmail's Trash once read</label>
+    <p class="hint">Only the alerts of the profiles, once their ads are saved; Gmail empties its Trash after 30 days. Shared by every profile. To read them early in the morning, see Schedule, Early email read.</p>
     <div class="row">
-      <button class="primary" onclick="saveSources(['SOURCE_FINN','GMAIL_FINN_LABEL','FINN_SUBJECT'], 'finnMsg')">Save</button>
+      <button class="primary" onclick="saveSources(['SOURCE_FINN','GMAIL_FINN_LABEL','FINN_SUBJECT','FINN_TRASH_READ'], 'finnMsg')">Save</button>
       <button onclick="testGmail()">Check Finn alerts</button>
     </div>
     <div class="msg" id="finnMsg"></div>
@@ -524,8 +526,9 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="SOURCE_LINKEDIN"> Use LinkedIn alert emails</label>
     <label for="GMAIL_LINKEDIN_LABEL">Gmail label of this profile's LinkedIn alerts <span class="hint">optional; empty = INBOX</span></label>
     <input type="text" id="GMAIL_LINKEDIN_LABEL">
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="LINKEDIN_TRASH_READ"> Move the LinkedIn alert emails to Gmail's Trash once read</label>
     <div class="row">
-      <button class="primary" onclick="saveSources(['SOURCE_LINKEDIN','GMAIL_LINKEDIN_LABEL'], 'liMsg')">Save</button>
+      <button class="primary" onclick="saveSources(['SOURCE_LINKEDIN','GMAIL_LINKEDIN_LABEL','LINKEDIN_TRASH_READ'], 'liMsg')">Save</button>
       <button onclick="testLinkedIn()">Check LinkedIn alerts</button>
     </div>
     <div class="msg" id="liMsg"></div>
@@ -570,6 +573,13 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     </div>
     <div class="row"><button onclick="saveCatchup()">Save</button></div>
     <div class="msg" id="taskMsg"></div>
+    <h3 style="margin-top:20px">Early email read</h3>
+    <p class="hint">Reads the Finn and LinkedIn alert emails at this time and saves their ads, for every profile; nothing is sent then. Sorting and messages stay at each profile's time. With "Move to Gmail's Trash" on (Sources page), the emails are gone from Gmail from then on.</p>
+    <div class="grid2">
+      <div><label for="tMailRead">Read the alert emails at</label><input type="time" id="tMailRead" value="06:00"></div>
+    </div>
+    <div class="row"><button onclick="saveMailRead()">Save</button><button onclick="saveMailRead(true)">Turn off</button></div>
+    <div class="msg" id="mailReadMsg"></div>
     <p class="hint" style="margin-top:12px">Everything runs only while your Windows session is open (locked screen is fine; after a reboot, log in). If the computer was off at a profile's time, its run starts as soon as possible.</p>
   </div>
 </section>
@@ -918,6 +928,8 @@ async function loadSettings() {
   $("SOURCE_NAV").checked = on("SOURCE_NAV", true);
   $("SOURCE_FINN").checked = on("SOURCE_FINN", true);
   $("SOURCE_LINKEDIN").checked = on("SOURCE_LINKEDIN", false);
+  $("FINN_TRASH_READ").checked = on("FINN_TRASH_READ", false);
+  $("LINKEDIN_TRASH_READ").checked = on("LINKEDIN_TRASH_READ", false);
   $("AI_PROVIDER").value = settings.values.AI_PROVIDER || "claude";
   $("MESSAGE_MIN_SCORE").value = settings.values.MESSAGE_MIN_SCORE || "4";
   $("DIGEST_MIN_SCORE").value = settings.values.DIGEST_MIN_SCORE || "3";
@@ -1698,8 +1710,10 @@ function renderSchedule(d) {
     d.profiles.map(x => `<tr><td class="notr">${esc(x.name)}</td><td>${x.scheduled ? esc(x.time) : tr("not scheduled")}</td><td>${esc(x.next)}</td><td>${esc(lastRun(x))}</td></tr>`).join("") + "</table>";
   $("bgChecks").innerHTML =
     li(d.dashboard ? "ok" : "warn", tr("Always-on dashboard"), d.dashboard ? tr("Running: taps are saved within seconds") : tr("Not running (Phone access page)"), d.dashboard ? null : "phone") +
-    li(d.catchup ? "ok" : "off", tr("Backup click check"), d.catchup ? tr("Every 10 min from {start}, next {next}", { start: esc(d.catchup.start), next: esc(d.catchup.next) }) : tr("Off"));
+    li(d.catchup ? "ok" : "off", tr("Backup click check"), d.catchup ? tr("Every 10 min from {start}, next {next}", { start: esc(d.catchup.start), next: esc(d.catchup.next) }) : tr("Off")) +
+    li(d.mailread ? "ok" : "off", tr("Early email read"), d.mailread ? tr("Every day at {start}, next {next}", { start: esc(d.mailread.start), next: esc(d.mailread.next) }) : tr("Off"));
   if (d.catchup) $("tCatch").value = d.catchup.start;
+  if (d.mailread) $("tMailRead").value = d.mailread.start;
 }
 async function loadSchedule() {
   try { renderSchedule(await api("/api/schedule")); }
@@ -1710,6 +1724,15 @@ async function saveSendTime() {
   await busy(btn, async () => {
     try { renderSchedule(await api("/api/schedule", { time: $("sendTime").value })); msg("sendMsg", "ok", tr("Saved: messages every day at {time}.", { time: $("sendTime").value })); }
     catch (e) { msg("sendMsg", "bad", e.message); }
+  });
+}
+async function saveMailRead(off) {
+  const btn = event.target;
+  await busy(btn, async () => {
+    try {
+      renderSchedule(await api("/api/schedule/mailread", off ? { off: true } : { start: $("tMailRead").value }));
+      msg("mailReadMsg", "ok", off ? tr("Turned off.") : tr("Saved: alert emails read every day at {time}.", { time: $("tMailRead").value }));
+    } catch (e) { msg("mailReadMsg", "bad", e.message); }
   });
 }
 async function saveCatchup() {
