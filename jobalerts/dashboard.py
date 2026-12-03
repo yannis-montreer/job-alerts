@@ -286,7 +286,7 @@ AUDIT_LABELS = {
     "/api/2fa/start": "Authenticator setup started", "/api/2fa/confirm": "Authenticator turned on",
     "/api/2fa/disable": "Authenticator turned off", "/api/2fa/recovery": "Recovery codes renewed",
     "/api/remote": "Phone access changed", "/api/heartbeat": "Down alert changed", "/api/claude/token": "Claude token changed",
-    "/api/cv/upload": "CV uploaded", "/api/cv/facts": "CV facts saved", "/api/cv/layout": "CV layout saved",
+    "/api/cv/upload": "CV uploaded", "/api/profile/draft": "Profile text drafted from the CV", "/api/cv/facts": "CV facts saved", "/api/cv/layout": "CV layout saved",
     "/api/cv/layout/reset": "CV layout reset", "/api/gmail/test": "Gmail test",
 }
 _SECRET_FIELD = re.compile(r"token|password|secret|key|hash|code|^current$|^new$|^url$", re.I)
@@ -932,6 +932,93 @@ def status():
         run=dict(running=running, mode=_run["mode"], started=_run["started"]),
         remote=remote_state(),
     )
+
+
+def _week_stats(con, pid: str) -> dict:
+    since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    q = lambda sql: con.execute(sql, {"p": pid, "s": since}).fetchone()[0]  # noqa: E731
+    return dict(
+        sent=q("SELECT count(*) FROM matches WHERE profile_id=:p AND sent_at>=:s"),
+        kept=q("SELECT count(DISTINCT uuid) FROM decisions WHERE profile_id=:p AND decision='keep' AND decided_at>=:s"),
+        rejected=q("SELECT count(DISTINCT uuid) FROM decisions WHERE profile_id=:p AND decision='reject' AND decided_at>=:s"),
+        last_sent=q("SELECT max(sent_at) FROM matches WHERE profile_id=:p") or "",
+    )
+
+
+@app.get("/api/overview")
+def overview():
+    """Admin: one line per profile (what is set up, what is missing, this week) and the machine."""
+    try:
+        tasks, tasks_error = list_tasks(), None
+    except Exception as e:
+        tasks, tasks_error = [], str(e)[:300]
+    sched = {r["id"]: r for r in schedule_state(tasks)["profiles"]} if not tasks_error else {}
+    env = env_values()
+    finn_on = _flag(env, "SOURCE_FINN", True)
+    cold = {}
+    for h in coldstart.history():
+        cold.setdefault(h.get("profile"), h)
+    all_p = profiles.all_profiles()
+    con = db.connect()
+    rows = []
+    try:
+        for p in all_p:
+            bot = profiles.get_bot(p.bot)
+            with profiles.use(p):
+                prof = profile_state()
+                cv = cvdocs.state(p)
+            try:
+                week = _week_stats(con, p.id)
+            except Exception:
+                week = dict(sent=0, kept=0, rejected=0, last_sent="")
+            c = cold.get(p.id)
+            rows.append(dict(
+                id=p.id, name=p.name or p.id, candidate=p.candidate, issue=profiles.issue(p),
+                bot=dict(id=bot.id, name=bot.name or bot.id, ready=bool(bot.token and str(bot.chat_id).strip())) if bot else None,
+                profile_text=prof, cv=dict(uploaded=cv.get("uploaded"), facts=cv.get("facts")),
+                finn=dict(on=finn_on, subject=p.finn_subject, shared=finn_on and not p.finn_subject.strip() and len(all_p) > 1),
+                area=dict(municipalities=len(p.municipalities), counties=p.counties),
+                schedule=sched.get(p.id), week=week,
+                cold=dict(finished=c["finished"], n=len(c.get("results") or []),
+                          platform=(c.get("params") or {}).get("platform", "")) if c else None))
+    finally:
+        con.close()
+    return jsonify(ok=True, profiles=rows, tasks_error=tasks_error)
+
+
+PROFILE_DRAFT_PROMPT = """You write the search profile that an AI reads every morning to sort job ads for {name}.
+Write it in {language}, in Markdown, with these sections: a title, the source, then Profile, Experience,
+Target roles, Sectors (if useful), Strengths, Languages, Place, Default rejection criteria.
+Use ONLY facts from the CV below: never invent experience, dates, degrees or certificates.
+Mark with (?) every choice the CV does not settle (acceptable roles, rejections, hours...): they are
+defaults the candidate will confirm. Keep it short and concrete, like the example.
+{notes}
+# EXAMPLE OF THE FORMAT (another person, do not copy its facts)
+{example}
+
+# CV OF {name}
+{cv}
+"""
+
+
+@app.post("/api/profile/draft")
+def profile_draft():
+    """Admin: a first profile text written by the AI from the profile's CV. Returned, not saved."""
+    p = profiles.current()
+    cv_text = cvdocs.folder(p) / "cv_text.txt"
+    if not cv_text.exists():
+        raise UserError("Upload the CV of this profile first")
+    body = request.get_json(force=True) or {}
+    language = "French" if str(body.get("language", "")).lower() == "fr" else "English"
+    notes = str(body.get("notes", "")).strip()[:1000]
+    example = PROFILE_EXAMPLE.read_text(encoding="utf-8") if PROFILE_EXAMPLE.exists() else ""
+    reload_settings()
+    r = triage.ai_json(PROFILE_DRAFT_PROMPT.format(
+        name=p.candidate or p.name, language=language, example=example[:6000],
+        cv=cv_text.read_text(encoding="utf-8")[:12000],
+        notes=f"What the admin wants for this profile: {notes}" if notes else ""),
+        {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]})
+    return jsonify(ok=True, text=str(r.get("text", "")).strip() + "\n")
 
 
 @app.post("/api/telegram/detect")
@@ -1633,8 +1720,11 @@ def cold_state() -> dict:
         s = coldstart.update(status="failed", error=s.get("error") or "The cold start stopped unexpectedly (see Logs, Runs).")
     p = profiles.get(s.get("profile", ""))
     out = {k: s.get(k) for k in ("status", "params", "step", "found", "already_sorted", "estimate", "progress",
-                                 "results", "error", "finished", "started")}
-    return dict(out, running=running, profile=s.get("profile"), profile_name=(p.name or p.id) if p else "")
+                                 "results", "error", "finished", "started", "auto")}
+    bot = profiles.get_bot(p.bot) if p else None
+    return dict(out, running=running, profile=s.get("profile"), profile_name=(p.name or p.id) if p else "",
+                bot_name=(bot.name or bot.id) if bot else "", history=coldstart.history()[:10],
+                auto_max_minutes=coldstart.AUTO_MAX_MINUTES)
 
 
 @app.get("/api/coldstart")
@@ -1661,7 +1751,8 @@ def coldstart_count():
         raise UserError(f"This profile is not ready: {profiles.issue(p)}")
     coldstart.save(dict(status="gathering", step="starting", profile=p.id, started=datetime.now().strftime("%Y-%m-%d %H:%M"),
                         params=dict(days=days, min_score=min_score, platform=platform,
-                                    extra=str(body.get("extra", ""))[:1000])))
+                                    extra=str(body.get("extra", ""))[:1000]),
+                        auto=bool(body.get("auto"))))
     _cold_launch("gather")
     return jsonify(ok=True, **cold_state())
 
@@ -1674,7 +1765,7 @@ def coldstart_start():
     s = coldstart.load()
     if s.get("status") != "ready":
         raise UserError("Count the ads first")
-    if not s.get("todo"):
+    if not s.get("todo") and not s.get("found_ids"):
         raise UserError("Nothing to sort")
     body = request.get_json(force=True) or {}
     if "extra" in body:

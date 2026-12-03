@@ -22,8 +22,18 @@ own profile with Claude or Gemini, and sends the relevant ones to you on Telegra
 One installation can serve several people (or several searches), each with its own **profile**:
 profile text, preferences, area, Telegram settings, Gmail labels for the Finn and LinkedIn alerts,
 and its own **Telegram bot** (two profiles may share a bot). Pick the profile at the top of the
-dashboard's menu; **+ New profile** adds one, and the Output page adds its bot (**+ Add a bot**, then
-tick the profile under "Alerts it sends").
+dashboard's menu. **+ New profile** (admin) opens a five-step assistant: name and area, profile
+text (the AI can write a first draft from an uploaded CV, to correct before saving), Telegram bot,
+the name of its Finn alert, daily time; then it shows what is still missing and offers a cold
+start. New bots are added on the *Telegram bots* page (**+ Add a bot**, then tick the profile under
+"Alerts it sends").
+
+For the admin, the **Overview** shows one card per profile: its bot, profile text, schedule, Finn
+alert name, CV and last cold start, each with a dot and a link to fix it, and its last 7 days (sent,
+kept, rejected); then one card for what all profiles share (AI, sources, Telegram taps, phone
+access). The menu is in two groups: the selected profile's pages (with a reminder of the profile and
+its bot at the top of each page, and the bot named on the buttons that send), then *System*.
+A card with a change not saved yet is marked, and leaving the page asks first.
 
 - Sources are fetched once a day for everyone; each ad goes to the profiles whose area it is in
   (and, for Finn and LinkedIn, whose Gmail label it came from). An ad that suits two profiles is
@@ -44,17 +54,18 @@ profiles becomes profile `p1` with bot `b1` the first time a profile setting is 
 **Cold start (admin).** *Cold start* page, for the selected profile (e.g. a new profile or a new
 area), one platform at a time: choose a period (7, 14 or 30 days), a minimum score, optionally
 an extra instruction for the AI, then:
-- **Count NAV ads**: NAV is read again from its feed for that profile's area, whatever is stored;
-- **Search Finn**: finn.no's job search, newest first, back to the period, about one request a
+- **Search and sort NAV**: NAV is read again from its feed for that profile's area, whatever is stored;
+- **Search and sort Finn**: finn.no's job search, newest first, back to the period, about one request a
   second with the contact email in the User-Agent (only with `FINN_FETCH_PAGES=true`: it needs
   your own permission from Finn). Only the search cards are read at first (title, employer,
   place, a one-line teaser); the AI pre-sorts them, and only the promising ones (score 3+) have
   their full page read and are sorted again.
-LinkedIn cannot be searched (its terms). Counting changes nothing for the profile. **Sort them and
-send the summary** shows first an estimate (ads, AI calls, pages read, minutes), then sorts with
-the usual sorting and sends ONE summary message to the profile's Telegram with the ads at or
-above the minimum score (also shown on the page). The ads sorted there are not sent again by the
-daily run. One cold start at a time, never at the same time as a daily run
+LinkedIn cannot be searched (its terms). When the sorting takes 15 minutes or less it follows right
+away; a longer one shows the estimate first (ads, AI calls, pages read, minutes) and waits for
+**Sort them and send the summary**. It sorts with the usual sorting and sends ONE summary message to
+the profile's bot with every ad of the period at or above the minimum score; 🆕 marks the ones sorted
+now (the others were sorted, and sent, before). The ads sorted there are not sent again by the
+daily run. The last 20 cold starts and their ads stay on the page (`data/coldstart_history.json`). One cold start at a time, never at the same time as a daily run
 (`python -m jobalerts.coldstart gather|sort`, state in `data/coldstart.json`).
 
 ## How a run works
@@ -144,10 +155,10 @@ that walks you through every step below, with a test button for each part:
   Telegram; messages and job summaries switch from the next run.
 - **Preferences:** target roles (main or also OK) and exclusions, with a filter box, plus
   what the bot has learned from your clicks and replies.
-- **Profile & area:** name, what reaches Telegram, area (municipality checkboxes)
-  and your free-text profile.
+- **Profile & area:** name, what reaches Telegram, area (municipality checkboxes), the name and
+  Gmail labels of this profile's Finn and LinkedIn alerts (admin), your free-text profile and the CV.
 - **Sources:** switch NAV, Finn and LinkedIn on or off; Gmail connection; check buttons.
-- **Output (Telegram):** which bot sends this profile's ads, and the **Bots** list: one card per bot
+- **Bot:** which bot sends this profile's ads. **Telegram bots** (System): one card per bot
   (name, @handle, owner, alerts it sends, state) with Link chat, Test, Rename, Replace token and
   Delete. **+ Add a bot** always creates a new bot (name and token from @BotFather), so pasting a token
   never overwrites another bot; replacing a bot's token asks first ("@old will be replaced by @new").
@@ -161,9 +172,11 @@ that walks you through every step below, with a test button for each part:
   Gemini: save the API key and test it.
 - **Finn alerts:** Gmail address and app password, connection test; optional full-ad reading
   (only with Finn's written permission) and deletion of the stored descriptions.
-- **Schedule:** create, update or remove the scheduled tasks.
+- **Schedule:** this profile's daily time. **Background tasks** (System): every profile's time, the
+  backup click check and the early email read.
 - **Run now** and **History:** run by hand, see the log, see the ads sent and your decisions.
-- **Phone access:** use the dashboard from your phone through Tailscale (see below).
+- **Phone access:** use the dashboard from your phone through Tailscale (see below); the setup steps
+  fold away once done. **Security:** authenticator app, login notifications, down alert.
 
 The dashboard only listens on this computer (`127.0.0.1`) and stops when you close its window.
 Secrets you type are saved to `.env` and never shown again. Steps 3 to 8 below describe the
@@ -187,7 +200,7 @@ If [Tailscale](https://tailscale.com/) runs on this computer and on your phone, 
    password is the only lock, so use a long, unique one. Each remote login and each lock-out
    (5 wrong passwords in 10 minutes) is reported on Telegram; the always-on dashboard is served by
    waitress. Turn it off with `tailscale funnel --https=10000 off`.
-5. **Authenticator app (recommended with Funnel):** *Phone access → Authenticator app* shows a QR
+5. **Authenticator app (recommended with Funnel):** *Security → Authenticator app* shows a QR
    code for Google Authenticator, Microsoft Authenticator or any TOTP app. Once on, the admin login
    on the phone asks for the password, then the app's 6-digit code (each code works once; 5 wrong
    codes pause the admin login for 10 minutes and are reported on Telegram). You get 8 one-time
@@ -195,7 +208,7 @@ If [Tailscale](https://tailscale.com/) runs on this computer and on your phone, 
    code is asked, so you can always turn it off there. Turning it on or off logs the admin's other
    phones out. The secret is in `.env` (`DASHBOARD_TOTP_SECRET`); the recovery codes are stored
    only as hashes. User accounts are not affected.
-6. **Login notifications:** *Phone access → Login notifications*. By default every remote attempt
+6. **Login notifications:** *Security → Login notifications*. By default every remote attempt
    goes to the admin's Telegram, with the address, the kind of device (iPhone, Android, Windows,
    a script...) and the time: each login, each wrong password or code ("2 of 5"), a right admin
    password waiting for its code, and tries while logins are paused. At most 10 failures are sent
@@ -230,7 +243,7 @@ admin's Telegram once a day and retried every 30 minutes. The **Logs and backup*
 **Down alert.** The always-on dashboard pings an outside monitor (`HEARTBEAT_URL`, e.g. a free
 Healthchecks.io check with period 5 min and grace 10 min) every 5 minutes; when the pings stop
 (power cut, frozen computer, no internet, Windows waiting for a login), the monitor alerts you
-(Telegram through its own bot, or email), and again when they resume. Set it on the Phone access
+(Telegram through its own bot, or email), and again when they resume. Set it on the Security
 page (**Save and test**). Only an empty request is sent.
 
 **Users.** From the phone, the dashboard password belongs to the **admin** (username `admin`);

@@ -227,3 +227,31 @@ def test_a_finn_search_page_is_read_and_stops_at_the_period(monkeypatch):
     assert [c["code"] for c in cards] == ["1", "2", "3"]  # the old sponsored card does not stop the walk
     assert asked == [("A", 1), ("A", 2), ("B", 1)]  # stops at the period, then the next county
     assert cards[0]["title"] == "Selger & rådgiver" and cards[0]["employer"] == "Acme AS" and cards[0]["teaser"] == "Kort tekst"
+
+
+def test_search_and_sort_sorts_right_away_when_short_and_keeps_a_history(con, cold, monkeypatch):
+    prompts, sent = [], []
+    monkeypatch.setattr(triage, "call_ai", fake_ai(prompts))
+    monkeypatch.setattr(telegram, "api", lambda method, **k: sent.append(k["text"]) or {"message_id": 1})
+    coldstart.save(dict(status="gathering", profile="p1", auto=True, params=dict(days=14, min_score=4, platform="nav", extra="")))
+    assert coldstart.run_phase("gather") == 0
+    s = coldstart.load()
+    assert s["status"] == "done" and len(sent) == 1  # counted, sorted and sent in one go
+    h = coldstart.history()
+    assert h[0]["profile"] == "p1" and h[0]["sorted"] == len(s["todo"]) and h[0]["results"] == s["results"]
+
+
+def test_search_and_sort_asks_first_when_long(con, cold, monkeypatch):
+    monkeypatch.setattr(coldstart, "AUTO_MAX_MINUTES", 0)
+    monkeypatch.setattr(coldstart, "SECONDS_PER_BATCH", 600)
+    coldstart.save(dict(status="gathering", profile="p1", auto=True, params=dict(days=14, min_score=4, platform="nav", extra="")))
+    assert coldstart.run_phase("gather") == 0
+    assert coldstart.load()["status"] == "ready" and coldstart.history() == []
+
+
+def test_nothing_new_still_sends_the_summary_of_the_period(client, monkeypatch, two):  # noqa: F811
+    launched = []
+    monkeypatch.setattr(dashboard, "_cold_launch", lambda phase: launched.append(phase))
+    monkeypatch.setattr(dashboard, "_cold_running", lambda: False)
+    coldstart.save(dict(status="ready", profile="p1", todo=[], found_ids=["a"], params=dict(days=14, min_score=3, platform="nav")))
+    assert client.post("/api/coldstart/start", base_url=BASE, headers=H, json={}).status_code == 200 and launched == ["sort"]

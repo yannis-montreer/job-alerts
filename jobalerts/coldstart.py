@@ -36,6 +36,8 @@ PROMISING = 3  # a Finn card with this score or more has its full page read and 
 PROMISING_SHARE = 0.3  # for the estimate only
 SECONDS_PER_BATCH = 120  # for the estimate shown before sorting
 MAX_ADS = 2500
+AUTO_MAX_MINUTES = 15  # "search and sort": sorts right after counting when it takes at most this long
+HISTORY_KEEP = 20
 DAYS = (7, 14, 30)
 PLATFORMS = ("nav", "finn")
 NAMES = {"nav": "NAV", "finn": "Finn"}
@@ -57,6 +59,27 @@ def save(state: dict):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+def history_path():
+    return state_path().with_name("coldstart_history.json")
+
+
+def history() -> list[dict]:
+    """The last finished cold starts, newest first."""
+    try:
+        return json.loads(history_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def add_history(entry: dict):
+    rows = [entry] + history()
+    path = history_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows[:HISTORY_KEEP], ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(path)
 
 
@@ -282,6 +305,23 @@ def _profile(state) -> profiles.Profile:
     return p
 
 
+def _sort_phase(con, p, state):
+    params = state.get("params") or {}
+    todo = state.get("todo") or []
+    update(status="sorting", pid=os.getpid(), progress=dict(done=0, total=len(todo)))
+    sort(con, p, todo, int(params["min_score"]), params.get("extra", ""), state.get("teasers"),
+         progress=lambda done, total, step="": update(progress=dict(done=done, total=total, step=step)))
+    # the whole period, not only what was sorted now: the rest was sorted (and sent) before
+    results = recap(con, p, state.get("found_ids") or todo, int(params["min_score"]), new=todo)
+    send_summary(p, results, len(todo), int(params["days"]), params.get("platform", "nav"))
+    finished = datetime.now().strftime("%Y-%m-%d %H:%M")
+    update(status="done", results=results, finished=finished)
+    add_history(dict(profile=p.id, profile_name=p.name or p.id, bot=getattr(profiles.get_bot(p.bot), "name", ""),
+                     finished=finished, params=params, found=state.get("found"), sorted=len(todo), results=results))
+    logs.audit("Cold start finished", who="system", profile=p.name or p.id,
+               result=f"{len(results)} interesting in the period, {len(todo)} sorted now")
+
+
 def run_phase(phase: str) -> int:
     from .run import RunLock, scrub  # one run at a time, never at the same time as a daily run
     state = load()
@@ -294,18 +334,11 @@ def run_phase(phase: str) -> int:
                 update(status="gathering", step="starting", pid=os.getpid())
                 r = gather(con, p, int(params["days"]), params.get("platform", "nav"),
                            progress=lambda text: update(step=text))
-                update(status="ready", step="", **r)
+                state = update(status="ready", step="", **r)
+                if state.get("auto") and r["estimate"]["minutes"] <= AUTO_MAX_MINUTES:
+                    _sort_phase(con, p, state)  # short enough: no need to ask
             else:
-                todo = state.get("todo") or []
-                update(status="sorting", pid=os.getpid(), progress=dict(done=0, total=len(todo)))
-                sort(con, p, todo, int(params["min_score"]), params.get("extra", ""), state.get("teasers"),
-                     progress=lambda done, total, step="": update(progress=dict(done=done, total=total, step=step)))
-                # the whole period, not only what was sorted now: the rest was sorted (and sent) before
-                results = recap(con, p, state.get("found_ids") or todo, int(params["min_score"]), new=todo)
-                send_summary(p, results, len(todo), int(params["days"]), params.get("platform", "nav"))
-                update(status="done", results=results, finished=datetime.now().strftime("%Y-%m-%d %H:%M"))
-                logs.audit("Cold start finished", who="system", profile=p.name or p.id,
-                           result=f"{len(results)} interesting in the period, {len(todo)} sorted now")
+                _sort_phase(con, p, state)
         return 0
     except Exception as e:
         log.error("Cold start failed:\n%s", scrub(traceback.format_exc()))

@@ -659,3 +659,25 @@ def test_user_password_needs_6_characters_admin_keeps_12():
     with pytest.raises(ValueError, match="6 characters"):
         users._password("abc12")
     assert dashboard.MIN_PASSWORD == 12  # the admin password unlocks everything
+
+
+def test_overview_has_one_card_per_profile_and_is_for_the_admin(client, monkeypatch, tmp_path, con):
+    from jobalerts import cvdocs
+    monkeypatch.setattr(cvdocs, "folder", lambda p=None: tmp_path / "cv")  # never the real profiles folder
+    monkeypatch.setattr(dashboard, "list_tasks", lambda: [])
+    r = client.get("/api/overview", base_url=BASE, headers=H).get_json()
+    assert r["ok"] and r["profiles"] and {"bot", "profile_text", "finn", "cv", "week", "cold"} <= set(r["profiles"][0])
+    assert ("GET", "/api/overview") not in dashboard.USER_ROUTES and ("POST", "/api/profile/draft") not in dashboard.USER_ROUTES
+
+
+def test_profile_draft_needs_the_cv_and_is_not_saved(client, monkeypatch, tmp_path):
+    from jobalerts import cvdocs, triage
+    monkeypatch.setattr(cvdocs, "folder", lambda p=None: tmp_path / "cvp")
+    r = client.post("/api/profile/draft", base_url=BASE, headers=H, json={})
+    assert r.status_code == 400 and "CV" in r.get_json()["error"]
+    (tmp_path / "cvp").mkdir()
+    (tmp_path / "cvp" / "cv_text.txt").write_text("Cook at Bistro, 2024.", encoding="utf-8")
+    seen = []
+    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, **k: seen.append(prompt) or {"text": "# Profile\n- Cook (?)"})
+    r = client.post("/api/profile/draft", base_url=BASE, headers=H, json={"language": "fr", "notes": "kitchen jobs"})
+    assert r.get_json()["text"].startswith("# Profile") and "Cook at Bistro" in seen[0] and "French" in seen[0] and "kitchen jobs" in seen[0]

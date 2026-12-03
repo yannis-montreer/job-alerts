@@ -150,16 +150,38 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
   .checks li > span:nth-child(3) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   input, select, textarea { font-size: 16px; } /* no zoom-in on iPhone */
 }
+.navgroup { margin: 14px 8px 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+body:not(.role-user) .profilepick { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+body:not(.role-user) nav a.plink { margin-left: 8px; }
+.must-change .navgroup { display: none !important; }
+.pbanner { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: var(--code); border-radius: 8px; padding: 6px 12px; margin: 6px 0 14px; font-size: 14px; }
+.pbanner a { margin-left: auto; font-size: 13px; }
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 16px; }
+.pcard.current { border-color: var(--accent); }
+.pcard-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 6px; }
+.pcard-head b { font-size: 16px; }
+.mini { display: flex; gap: 8px; margin: 6px 0 4px; }
+.mini .stat { flex: 1; padding: 6px 8px; }
+.mini .stat b { font-size: 18px; }
+.pcard .checks li { padding: 5px 0; font-size: 14px; }
+.pcard .checks .what { min-width: 96px; }
+.dirtytag { float: right; font-size: 12px; font-weight: 600; color: var(--warn); margin-left: 8px; }
+.card.dirty, .botcard.dirty { border-color: var(--warn); }
+.wzsteps { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.wzsteps .on { color: var(--accent); font-weight: 700; }
+.wzsteps .done { color: var(--ok); }
+details.setup > summary { cursor: pointer; font-weight: 600; margin: 4px 0 12px; }
+#coldHist details { border-top: 1px solid var(--line); padding: 8px 0; }
+#coldHist details:first-child { border-top: 0; }
+#coldHist summary { cursor: pointer; }
+.menugroup { margin: 10px 2px 0; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+@media (max-width: 760px) { .navgroup { display: none; } .pcards { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <div class="layout">
 <nav id="nav">
   <h1><span>Job Alerts</span><button type="button" class="langbtn" id="langBtn" title="Language" onclick="toggleLangMenu(event)">🌐 <span id="langCode" class="notr">EN</span></button></h1>
-  <div class="profilepick">
-    <label for="profileSel">Profile</label>
-    <select id="profileSel" onchange="pickProfile(this.value)"></select>
-  </div>
   <div class="langmenu" id="langMenu" hidden>
     <div class="lm-title">Dashboard</div>
     <div class="seg notr"><button type="button" data-ui="en" onclick="setUiLang('en')">English</button><button type="button" data-ui="fr" onclick="setUiLang('fr')">Français</button></div>
@@ -169,16 +191,24 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <p class="hint" id="langMsg"></p>
   </div>
   <a href="#overview">Overview</a>
-  <a href="#prefs">Preferences</a>
-  <a href="#search">Profile &amp; area</a>
+  <div class="profilepick">
+    <label for="profileSel">Profile</label>
+    <select id="profileSel" onchange="pickProfile(this.value)"></select>
+  </div>
+  <a href="#prefs" class="plink">Preferences</a>
+  <a href="#search" class="plink">Profile &amp; area</a>
+  <a href="#telegram" class="plink"><span class="useronly">Output (Telegram)</span><span class="adminonly">Bot</span></a>
+  <a href="#schedule" class="plink">Schedule</a>
+  <a href="#run" class="plink">Run now</a>
+  <a href="#cold" class="plink adminonly">Cold start</a>
+  <a href="#history" class="plink">History</a>
+  <div class="navgroup adminonly">System</div>
   <a href="#sources" class="adminonly">Sources</a>
-  <a href="#telegram">Output (Telegram)</a>
   <a href="#ai" class="adminonly">AI (Claude / Gemini)</a>
-  <a href="#schedule">Schedule</a>
-  <a href="#run">Run now</a>
-  <a href="#cold" class="adminonly">Cold start</a>
-  <a href="#history">History</a>
+  <a href="#bots" class="adminonly">Telegram bots</a>
+  <a href="#tasks" class="adminonly">Background tasks</a>
   <a href="#phone" class="adminonly">Phone access</a>
+  <a href="#security" class="adminonly">Security</a>
   <a href="#users" class="adminonly">Users</a>
   <a href="#logs" class="adminonly">Logs and backup</a>
   <a href="#account" class="useronly">My account</a>
@@ -188,7 +218,7 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
   <a href="#overview" data-tabs="overview"><span class="ic notr">🏠</span><span>Overview</span></a>
   <a href="#history" data-tabs="history"><span class="ic notr">📋</span><span>History</span></a>
   <a href="#run" data-tabs="run"><span class="ic notr">▶️</span><span>Run now</span></a>
-  <a href="#menu" data-tabs="menu prefs search sources telegram ai schedule cold phone users logs account"><span class="ic notr">☰</span><span>Menu</span></a>
+  <a href="#menu" data-tabs="menu prefs search sources telegram ai schedule cold phone users logs account bots tasks security newprofile"><span class="ic notr">☰</span><span>Menu</span></a>
 </div>
 <main>
 
@@ -196,14 +226,19 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
   <h2>Menu</h2>
   <p class="lead">Settings and setup of the chosen profile.</p>
   <div class="menulist">
+    <div class="menugroup adminonly">Profile</div>
     <a href="#prefs"><span class="ic notr">🎯</span><span>Preferences<span class="sub">Roles wanted, to avoid, deal-breakers</span></span></a>
     <a href="#search"><span class="ic notr">👤</span><span>Profile &amp; area<span class="sub">Profile text, CV, places</span></span></a>
-    <a href="#sources" class="adminonly"><span class="ic notr">📥</span><span>Sources<span class="sub">NAV, Finn, LinkedIn</span></span></a>
     <a href="#telegram"><span class="ic notr">💬</span><span>Output (Telegram)<span class="sub">Bot, chat, scores</span></span></a>
-    <a href="#ai" class="adminonly"><span class="ic notr">🤖</span><span>AI (Claude / Gemini)<span class="sub">Which AI sorts the ads</span></span></a>
     <a href="#schedule"><span class="ic notr">⏰</span><span>Schedule<span class="sub">Time of the daily message</span></span></a>
     <a href="#cold" class="adminonly"><span class="ic notr">🔭</span><span>Cold start<span class="sub">Every open job for a profile, at once</span></span></a>
+    <div class="menugroup adminonly">System</div>
+    <a href="#sources" class="adminonly"><span class="ic notr">📥</span><span>Sources<span class="sub">NAV, Finn, LinkedIn</span></span></a>
+    <a href="#ai" class="adminonly"><span class="ic notr">🤖</span><span>AI (Claude / Gemini)<span class="sub">Which AI sorts the ads</span></span></a>
+    <a href="#bots" class="adminonly"><span class="ic notr">🤖</span><span>Telegram bots<span class="sub">Every bot and the alerts it sends</span></span></a>
+    <a href="#tasks" class="adminonly"><span class="ic notr">🗓️</span><span>Background tasks<span class="sub">Every profile's time, early email read</span></span></a>
     <a href="#phone" class="adminonly"><span class="ic notr">📱</span><span>Phone access<span class="sub">Tailscale, password, home screen</span></span></a>
+    <a href="#security" class="adminonly"><span class="ic notr">🔒</span><span>Security<span class="sub">Authenticator, login notifications, down alert</span></span></a>
     <a href="#users" class="adminonly"><span class="ic notr">👥</span><span>Users<span class="sub">Accounts and their alerts</span></span></a>
     <a href="#logs" class="adminonly"><span class="ic notr">🧾</span><span>Logs and backup<span class="sub">Who did what, errors, nightly backup</span></span></a>
     <a href="#account" class="useronly"><span class="ic notr">🔑</span><span>My account<span class="sub">Password</span></span></a>
@@ -213,10 +248,15 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
 
 <section id="overview">
   <h2>Overview</h2>
-  <p class="lead">What is set up, and what is left. Each line links to its section.</p>
+  <p class="lead useronly">What is set up, and what is left. Each line links to its section.</p>
+  <p class="lead adminonly">Each profile: what is set up, what is missing, and its last 7 days. Then what all profiles share.</p>
   <div class="card useronly" id="noAlerts" hidden>No alert is assigned to you yet: ask the admin.</div>
-  <div class="card"><ul class="checks" id="checks"><li>Loading…</li></ul></div>
-  <div class="card"><h3>Numbers</h3><div class="stats" id="stats"></div></div>
+  <div class="adminonly">
+    <div class="row" style="margin:0 0 12px"><button class="primary" onclick="startWizard()">+ New profile</button></div>
+    <div class="pcards" id="profileCards">Loading…</div>
+  </div>
+  <div class="card"><h3 class="adminonly">System</h3><ul class="checks" id="checks"><li>Loading…</li></ul></div>
+  <div class="card useronly"><h3>Numbers</h3><div class="stats" id="stats"></div></div>
   <div class="card adminonly"><h3>Recent runs</h3><pre class="log" id="lastRuns">…</pre></div>
 </section>
 
@@ -293,6 +333,18 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <div class="row"><button class="primary" onclick="saveSearch()">Save</button></div>
     <div class="msg" id="searchMsg"></div>
   </div>
+  <div class="card adminonly">
+    <h3>Alert emails of this profile</h3>
+    <p class="hint">Which Finn and LinkedIn alert emails belong to this profile. With several profiles, give each one its own Finn alert, with its own name: otherwise every profile reads every Finn alert.</p>
+    <label for="FINN_SUBJECT">Name of this profile's Finn alert <span class="hint">only the emails whose subject contains this text, e.g. "Anna Kitchen / Waiter". Empty = every Finn alert.</span></label>
+    <input type="text" id="FINN_SUBJECT" maxlength="120">
+    <div class="grid2">
+      <div><label for="GMAIL_FINN_LABEL">Gmail label of its Finn alerts <span class="hint">optional; empty = INBOX</span></label><input type="text" id="GMAIL_FINN_LABEL"></div>
+      <div><label for="GMAIL_LINKEDIN_LABEL">Gmail label of its LinkedIn alerts <span class="hint">optional; empty = INBOX</span></label><input type="text" id="GMAIL_LINKEDIN_LABEL"></div>
+    </div>
+    <div class="row"><button class="primary" onclick="saveFields(['FINN_SUBJECT','GMAIL_FINN_LABEL','GMAIL_LINKEDIN_LABEL'], 'alertMailMsg')">Save</button></div>
+    <div class="msg" id="alertMailMsg"></div>
+  </div>
   <div class="card">
     <h3>Profile</h3>
     <p class="hint">Sent as-is to the AI at each run. Describe experience, target roles, sectors, languages and what to reject. Only facts from your CV. <span id="profileFrom"></span></p>
@@ -321,42 +373,11 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
   <p class="lead">The bot that sends you the ads, with Keep / Reject buttons. Each profile has its own bot (two profiles may share one).</p>
   <div class="card adminonly">
     <h3>Bot of this profile</h3>
-    <p class="hint">Which bot sends this profile's ads. To add a bot or change one, use <b>Bots</b> below.</p>
+    <p class="hint">Which bot sends this profile's ads. To add a bot or change one, open <a href="#bots">Telegram bots</a>.</p>
     <label for="BOT">Bot</label>
     <select id="BOT"></select>
     <div class="row"><button class="primary" onclick="saveFields(['BOT'], 'botMsg')">Use this bot</button></div>
     <div class="msg" id="botMsg"></div>
-  </div>
-  <div class="card adminonly">
-    <h3>Bots</h3>
-    <p class="hint">Every Telegram bot, whose it is and which alerts it sends. "Admin" bots are yours; a user's bot is one they added to their own alert. Login notices go to the first admin bot that is set up.</p>
-    <div class="row" style="margin-top:0;margin-bottom:12px"><button class="primary" onclick="openAddBot()">+ Add a bot</button></div>
-    <div id="addBot" class="botcard" hidden>
-      <h4>New bot</h4>
-      <div id="addStep1">
-        <ol class="steps">
-          <li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> and send <code>/newbot</code> (or <code>/mybots</code> for a bot you already have, then <b>API Token</b>).</li>
-          <li>Copy the token and paste it below. Keep it private.</li>
-        </ol>
-        <div class="grid2">
-          <div><label for="addName">Name <span class="hint">for you, e.g. "Anna's alerts"</span></label><input type="text" id="addName"></div>
-          <div><label for="addToken">Bot token</label><input type="password" id="addToken" autocomplete="off"></div>
-        </div>
-        <div class="row"><button class="primary" onclick="addBot()">Add</button><button onclick="closeAddBot()">Cancel</button></div>
-      </div>
-      <div id="addStep2" hidden>
-        <p><b class="notr" id="addHandle"></b> <span>was added. Now:</span></p>
-        <ol class="steps">
-          <li>Open the bot in Telegram<span id="addLink" class="notr"></span> from the phone that should get the ads, and send it any message.</li>
-          <li>Click <b>Detect</b>, then <b>Use this chat</b>.</li>
-          <li>Send a test, tick the alerts it should send, then <b>Done</b>.</li>
-        </ol>
-        <div id="addBotCard"></div>
-        <div class="row"><button class="primary" onclick="closeAddBot()">Done</button></div>
-      </div>
-      <div class="msg" id="addMsg"></div>
-    </div>
-    <div id="botCards">Loading…</div>
   </div>
   <div class="card useronly">
     <h3>Bot of this profile</h3>
@@ -493,14 +514,11 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
       <li>Optional: filter those emails into a Gmail label and enter it below.</li>
     </ol>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="SOURCE_FINN"> Use Finn alert emails</label>
-    <label for="GMAIL_FINN_LABEL">Gmail label of this profile's Finn alerts <span class="hint">optional; empty = INBOX. Give each profile its own label when their Finn searches differ.</span></label>
-    <input type="text" id="GMAIL_FINN_LABEL">
-    <label for="FINN_SUBJECT">Subject of this profile's Finn alert emails <span class="hint">only the emails whose subject contains this text, e.g. "Nye annonser: Job alert Anna". Empty = every Finn alert.</span></label>
-    <input type="text" id="FINN_SUBJECT" maxlength="120">
+    <p class="hint">The name of each profile's Finn alert, and its Gmail label, are on that profile's Profile &amp; area page.</p>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="FINN_TRASH_READ"> Move the Finn alert emails to Gmail's Trash once read</label>
     <p class="hint">Only the alerts of the profiles, once their ads are saved; Gmail empties its Trash after 30 days. Shared by every profile. To read them early in the morning, see Schedule, Early email read.</p>
     <div class="row">
-      <button class="primary" onclick="saveSources(['SOURCE_FINN','GMAIL_FINN_LABEL','FINN_SUBJECT','FINN_TRASH_READ'], 'finnMsg')">Save</button>
+      <button class="primary" onclick="saveSources(['SOURCE_FINN','FINN_TRASH_READ'], 'finnMsg')">Save</button>
       <button onclick="testGmail()">Check Finn alerts</button>
     </div>
     <div class="msg" id="finnMsg"></div>
@@ -526,11 +544,9 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     </ol>
     <p class="hint">Only the alert emails are read: title, company and place. The tool never opens linkedin.com pages (LinkedIn's terms forbid scraping), so LinkedIn ads arrive with a "limited preview" note; open the link to read them.</p>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="SOURCE_LINKEDIN"> Use LinkedIn alert emails</label>
-    <label for="GMAIL_LINKEDIN_LABEL">Gmail label of this profile's LinkedIn alerts <span class="hint">optional; empty = INBOX</span></label>
-    <input type="text" id="GMAIL_LINKEDIN_LABEL">
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="LINKEDIN_TRASH_READ"> Move the LinkedIn alert emails to Gmail's Trash once read</label>
     <div class="row">
-      <button class="primary" onclick="saveSources(['SOURCE_LINKEDIN','GMAIL_LINKEDIN_LABEL','LINKEDIN_TRASH_READ'], 'liMsg')">Save</button>
+      <button class="primary" onclick="saveSources(['SOURCE_LINKEDIN','LINKEDIN_TRASH_READ'], 'liMsg')">Save</button>
       <button onclick="testLinkedIn()">Check LinkedIn alerts</button>
     </div>
     <div class="msg" id="liMsg"></div>
@@ -561,29 +577,7 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <div class="row"><button class="primary" onclick="saveSendTime()">Save</button></div>
     <div class="msg" id="sendMsg"></div>
   </div>
-  <div class="card adminonly">
-    <h3>All profiles</h3>
-    <div id="allTimes">Loading…</div>
-  </div>
-  <div class="card adminonly">
-    <h3>Background</h3>
-    <ul class="checks" id="bgChecks"><li>Loading…</li></ul>
-    <p class="hint" style="margin-top:12px">The always-on dashboard saves each Telegram tap within seconds. The backup click check reads the taps every 10 minutes during a window, for times when the always-on dashboard is not running.</p>
-    <div class="grid2">
-      <div><label for="tCatch">Backup click check from</label><input type="time" id="tCatch" value="07:40"></div>
-      <div><label for="tHours">For <span class="hint">hours</span></label><input type="number" id="tHours" value="2.85" min="0.25" max="23" step="0.05"></div>
-    </div>
-    <div class="row"><button onclick="saveCatchup()">Save</button></div>
-    <div class="msg" id="taskMsg"></div>
-    <h3 style="margin-top:20px">Early email read</h3>
-    <p class="hint">Reads the Finn and LinkedIn alert emails at this time and saves their ads, for every profile; nothing is sent then. Sorting and messages stay at each profile's time. With "Move to Gmail's Trash" on (Sources page), the emails are gone from Gmail from then on.</p>
-    <div class="grid2">
-      <div><label for="tMailRead">Read the alert emails at</label><input type="time" id="tMailRead" value="06:00"></div>
-    </div>
-    <div class="row"><button onclick="saveMailRead()">Save</button><button onclick="saveMailRead(true)">Turn off</button></div>
-    <div class="msg" id="mailReadMsg"></div>
-    <p class="hint" style="margin-top:12px">Everything runs only while your Windows session is open (locked screen is fine; after a reboot, log in). If the computer was off at a profile's time, its run starts as soon as possible.</p>
-  </div>
+  <p class="hint adminonly">Every profile's time, the early email read and the backup click check: <a href="#tasks">Background tasks</a>.</p>
 </section>
 
 <section id="run">
@@ -615,16 +609,21 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <label for="coldExtra">Extra instruction for the AI <span class="hint">optional, this search only, e.g. "only sales roles, no shift work"</span></label>
     <textarea id="coldExtra" rows="2" maxlength="1000"></textarea>
     <div class="row">
-      <button class="primary coldCount" onclick="coldCount('nav')">Count NAV ads</button>
-      <button class="primary coldCount" onclick="coldCount('finn')">Search Finn</button>
+      <button class="primary coldCount" onclick="coldCount('nav')">Search and sort NAV</button>
+      <button class="primary coldCount" onclick="coldCount('finn')">Search and sort Finn</button>
       <button id="coldStart" onclick="coldStart()" hidden>Sort them and send the summary</button>
       <button id="coldStop" onclick="coldStop()" hidden>Stop</button>
     </div>
+    <p class="hint">The sorting starts by itself when it takes 15 minutes or less; for a longer one, you are asked first. The summary goes to the profile's bot.</p>
     <div class="msg" id="coldMsg"></div>
   </div>
   <div class="card" id="coldRecapCard" hidden>
     <h3>Summary <span class="hint notr" id="coldRecapInfo"></span></h3>
     <div id="coldRecap"></div>
+  </div>
+  <div class="card" id="coldHistCard" hidden>
+    <h3>Previous cold starts</h3>
+    <div id="coldHist"></div>
   </div>
 </section>
 
@@ -647,11 +646,6 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <div class="row"><button class="primary" onclick="createUser()">Create</button></div>
     <div class="msg" id="newUserMsg"></div>
     <p class="hint" style="margin-top:12px">You log in as "admin" with your own password. Each login is reported on Telegram.</p>
-  </div>
-  <div class="card">
-    <h3>Telegram bots</h3>
-    <p class="hint">Every bot, its owner and its alerts are on the Telegram page.</p>
-    <div class="row"><button onclick="location.hash = '#telegram'">Open the bots</button></div>
   </div>
 </section>
 
@@ -730,6 +724,8 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <h3>Status</h3>
     <ul class="checks" id="remoteChecks"><li>Loading…</li></ul>
   </div>
+  <details class="setup" id="phoneSetup" open>
+  <summary>Setup steps</summary>
   <div class="card">
     <h3>1. Always-on dashboard</h3>
     <p class="hint">The phone needs the dashboard to run all the time on this computer: a scheduled task starts it in the background when you log on to Windows (no window). It also listens to Telegram all day, so each Keep / Reject tap is saved within seconds and the application kit follows right away.</p>
@@ -749,6 +745,91 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <div class="row"><button class="primary" onclick="saveRemote()">Save</button></div>
     <div class="msg" id="remoteMsg"></div>
   </div>
+  <div class="card">
+    <h3>3. Share it on Tailscale</h3>
+    <p class="hint">Runs Tailscale Serve for the dashboard's port: private to your Tailscale devices.</p>
+    <p class="hint">Public access without the Tailscale app is possible with Tailscale Funnel (port 10000). Then anyone can reach the login page and the password is the only lock: use a long one. Each login and each lock-out is reported on Telegram. To stop it: tailscale funnel --https=10000 off</p>
+    <div class="row"><button class="primary" onclick="startServe()">Turn on Tailscale Serve</button></div>
+    <div class="msg" id="serveMsg"></div>
+  </div>
+  <div class="card">
+    <h3>4. On the phone</h3>
+    <ol class="steps">
+      <li>Open the Tailscale app on the phone and check it is connected.</li>
+      <li>In the phone's browser, open <b id="remoteUrl" class="notr">…</b> and log in with the password.</li>
+      <li>Add it to the home screen. Android (Chrome): menu ⋮, then <b>Add to Home screen</b> or <b>Install app</b>. iPhone (Safari): Share, then <b>Add to Home Screen</b>.</li>
+    </ol>
+  </div>
+  </details>
+  <p class="hint">Authenticator, login notifications and the down alert: <a href="#security">Security</a>.</p>
+</section>
+
+<section id="bots">
+  <h2>Telegram bots</h2>
+  <p class="lead">Every bot, whose it is and which alerts (profiles) it sends.</p>
+  <div class="card adminonly">
+    <p class="hint">Every Telegram bot, whose it is and which alerts it sends. "Admin" bots are yours; a user's bot is one they added to their own alert. Login notices go to the first admin bot that is set up.</p>
+    <div class="row" style="margin-top:0;margin-bottom:12px"><button class="primary" onclick="openAddBot()">+ Add a bot</button></div>
+    <div id="addBot" class="botcard" hidden>
+      <h4>New bot</h4>
+      <div id="addStep1">
+        <ol class="steps">
+          <li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> and send <code>/newbot</code> (or <code>/mybots</code> for a bot you already have, then <b>API Token</b>).</li>
+          <li>Copy the token and paste it below. Keep it private.</li>
+        </ol>
+        <div class="grid2">
+          <div><label for="addName">Name <span class="hint">for you, e.g. "Anna's alerts"</span></label><input type="text" id="addName"></div>
+          <div><label for="addToken">Bot token</label><input type="password" id="addToken" autocomplete="off"></div>
+        </div>
+        <div class="row"><button class="primary" onclick="addBot()">Add</button><button onclick="closeAddBot()">Cancel</button></div>
+      </div>
+      <div id="addStep2" hidden>
+        <p><b class="notr" id="addHandle"></b> <span>was added. Now:</span></p>
+        <ol class="steps">
+          <li>Open the bot in Telegram<span id="addLink" class="notr"></span> from the phone that should get the ads, and send it any message.</li>
+          <li>Click <b>Detect</b>, then <b>Use this chat</b>.</li>
+          <li>Send a test, tick the alerts it should send, then <b>Done</b>.</li>
+        </ol>
+        <div id="addBotCard"></div>
+        <div class="row"><button class="primary" onclick="closeAddBot()">Done</button></div>
+      </div>
+      <div class="msg" id="addMsg"></div>
+    </div>
+    <div id="botCards">Loading…</div>
+  </div>
+</section>
+
+<section id="tasks">
+  <h2>Background tasks</h2>
+  <p class="lead">What runs on its own on this computer, for every profile.</p>
+  <div class="card adminonly">
+    <h3>All profiles</h3>
+    <div id="allTimes">Loading…</div>
+  </div>
+  <div class="card adminonly">
+    <h3>Background</h3>
+    <ul class="checks" id="bgChecks"><li>Loading…</li></ul>
+    <p class="hint" style="margin-top:12px">The always-on dashboard saves each Telegram tap within seconds. The backup click check reads the taps every 10 minutes during a window, for times when the always-on dashboard is not running.</p>
+    <div class="grid2">
+      <div><label for="tCatch">Backup click check from</label><input type="time" id="tCatch" value="07:40"></div>
+      <div><label for="tHours">For <span class="hint">hours</span></label><input type="number" id="tHours" value="2.85" min="0.25" max="23" step="0.05"></div>
+    </div>
+    <div class="row"><button onclick="saveCatchup()">Save</button></div>
+    <div class="msg" id="taskMsg"></div>
+    <h3 style="margin-top:20px">Early email read</h3>
+    <p class="hint">Reads the Finn and LinkedIn alert emails at this time and saves their ads, for every profile; nothing is sent then. Sorting and messages stay at each profile's time. With "Move to Gmail's Trash" on (Sources page), the emails are gone from Gmail from then on.</p>
+    <div class="grid2">
+      <div><label for="tMailRead">Read the alert emails at</label><input type="time" id="tMailRead" value="06:00"></div>
+    </div>
+    <div class="row"><button onclick="saveMailRead()">Save</button><button onclick="saveMailRead(true)">Turn off</button></div>
+    <div class="msg" id="mailReadMsg"></div>
+    <p class="hint" style="margin-top:12px">Everything runs only while your Windows session is open (locked screen is fine; after a reboot, log in). If the computer was off at a profile's time, its run starts as soon as possible.</p>
+  </div>
+</section>
+
+<section id="security">
+  <h2>Security</h2>
+  <p class="lead">Who can log in from outside, and how you are warned.</p>
   <div class="card">
     <h3>Authenticator app <span class="hint">(admin login on the phone)</span></h3>
     <p class="hint">After the password, the phone also asks for the 6-digit code of an authenticator app (Google Authenticator, Microsoft Authenticator…). Someone who learns the password still cannot get in. On this computer no code is asked.</p>
@@ -790,13 +871,6 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <div class="msg" id="loginAlertsMsg"></div>
   </div>
   <div class="card">
-    <h3>3. Share it on Tailscale</h3>
-    <p class="hint">Runs Tailscale Serve for the dashboard's port: private to your Tailscale devices.</p>
-    <p class="hint">Public access without the Tailscale app is possible with Tailscale Funnel (port 10000). Then anyone can reach the login page and the password is the only lock: use a long one. Each login and each lock-out is reported on Telegram. To stop it: tailscale funnel --https=10000 off</p>
-    <div class="row"><button class="primary" onclick="startServe()">Turn on Tailscale Serve</button></div>
-    <div class="msg" id="serveMsg"></div>
-  </div>
-  <div class="card">
     <h3>Down alert</h3>
     <p class="hint">Every 5 minutes this computer tells an outside monitor it is up. If it stops (power cut, frozen, no internet, Windows waiting for a login), the monitor alerts you on Telegram, and again when it is back. Free with Healthchecks.io:</p>
     <ol class="steps">
@@ -812,14 +886,65 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     </div>
     <div class="msg" id="hbMsg"></div>
   </div>
-  <div class="card">
-    <h3>4. On the phone</h3>
-    <ol class="steps">
-      <li>Open the Tailscale app on the phone and check it is connected.</li>
-      <li>In the phone's browser, open <b id="remoteUrl" class="notr">…</b> and log in with the password.</li>
-      <li>Add it to the home screen. Android (Chrome): menu ⋮, then <b>Add to Home screen</b> or <b>Install app</b>. iPhone (Safari): Share, then <b>Add to Home Screen</b>.</li>
-    </ol>
+</section>
+
+<section id="newprofile">
+  <h2>New profile</h2>
+  <p class="lead">Five short steps. Each step is saved when you continue; a skipped step can be done later on the profile's pages.</p>
+  <div class="wzsteps notr" id="wzSteps"></div>
+  <div class="card" data-step="1">
+    <h3>1. Name and area</h3>
+    <div class="grid2">
+      <div><label for="wzName">Profile name <span class="hint">e.g. "Anna cook/waiter"</span></label><input type="text" id="wzName" maxlength="40"></div>
+      <div><label for="wzCandidate">First name <span class="hint">used in the sorting instructions</span></label><input type="text" id="wzCandidate"></div>
+    </div>
+    <label for="wzMunis">Municipalities <span class="hint">optional, comma-separated, e.g. Oslo, Bærum. Empty = the default area (Oslo and Akershus). The full list is on the Profile &amp; area page.</span></label>
+    <input type="text" id="wzMunis">
+    <div class="row"><button class="primary" onclick="wzCreate()">Create the profile</button><button onclick="location.hash = '#overview'">Cancel</button></div>
   </div>
+  <div class="card" data-step="2" hidden>
+    <h3>2. Profile text</h3>
+    <p class="hint">The text the AI reads every morning to sort the ads. Upload the CV and let the AI write a first draft from it, then correct it; or write it yourself.</p>
+    <div class="row"><input type="file" id="wzCv" accept=".pdf,.docx" style="flex:1;min-width:200px"><button onclick="wzUploadCv()">Upload the CV</button></div>
+    <label for="wzNotes">What should this profile look for? <span class="hint">optional, for the draft, e.g. "kitchen and waiter jobs, canteen first"</span></label>
+    <input type="text" id="wzNotes">
+    <div class="row"><button onclick="wzDraft()">Draft it from the CV</button></div>
+    <label for="wzProfile">Profile text</label>
+    <textarea id="wzProfile" spellcheck="true" style="min-height:300px"></textarea>
+    <div class="row"><button class="primary" onclick="wzSaveProfile()">Save and continue</button><button onclick="wzGo(3)">Skip</button></div>
+  </div>
+  <div class="card" data-step="3" hidden>
+    <h3>3. Telegram bot</h3>
+    <p class="hint">The bot that sends this profile's ads. Two profiles may share one bot: their messages then arrive in the same chat.</p>
+    <label for="wzBot">Bot</label>
+    <select id="wzBot"></select>
+    <p class="hint">No suitable bot? Open <a href="#bots">Telegram bots</a> and add one, then come back with the Overview's + New profile button: this assistant keeps its place.</p>
+    <div class="row"><button class="primary" onclick="wzSaveBot()">Save and continue</button><button onclick="wzGo(4)">Skip</button></div>
+  </div>
+  <div class="card" data-step="4" hidden>
+    <h3>4. Finn alert</h3>
+    <ol class="steps">
+      <li>On finn.no, with the Finn account whose alerts arrive in the Gmail read by this tool, search jobs: the area, then the occupations (Yrke). Leave the rest open: the AI does the fine sorting.</li>
+      <li>Save the search (Lagre søk) with a name of its own, e.g. the profile's name, and turn on email alerts.</li>
+      <li>Type that name below: only the Finn emails whose subject contains it go to this profile.</li>
+    </ol>
+    <label for="wzFinn">Name of its Finn alert</label>
+    <input type="text" id="wzFinn" maxlength="120">
+    <div class="row"><button class="primary" onclick="wzSaveFinn()">Save and continue</button><button onclick="wzGo(5)">Skip</button></div>
+  </div>
+  <div class="card" data-step="5" hidden>
+    <h3>5. Daily time</h3>
+    <label for="wzTime">Messages every day at</label>
+    <input type="time" id="wzTime" value="07:45" style="max-width:160px">
+    <div class="row"><button class="primary" onclick="wzSaveTime()">Save and finish</button></div>
+  </div>
+  <div class="card" data-step="6" hidden>
+    <h3>Done</h3>
+    <ul class="checks" id="wzDone"><li>Loading…</li></ul>
+    <p class="hint">A cold start now brings the jobs already open, in one summary message.</p>
+    <div class="row"><button class="primary" onclick="location.hash = '#cold'">Open the cold start</button><button onclick="location.hash = '#overview'">Back to the overview</button></div>
+  </div>
+  <div class="msg" id="wzMsg"></div>
 </section>
 
 </main>
@@ -921,30 +1046,65 @@ async function api(path, body) {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 3200); }
-function msg(id, kind, text) { const el = $(id); el.className = "msg " + kind; el.textContent = text; }
+function msg(id, kind, text) {
+  const el = $(id); el.className = "msg " + kind; el.textContent = text;
+  if (kind === "ok") {  // saved: this card (all of the page for the preferences) has no unsaved change left
+    const scope = id === "prefsMsg" ? [...document.querySelectorAll("#prefs .dirty")] : [el.closest(".botcard, .card")];
+    scope.forEach(c => c && setDirty(c, false));
+  }
+}
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await fn(); } finally { if (btn) btn.disabled = false; } }
 
 // ---------- navigation ----------
+let currentSection = "";
+const dirtyIn = id => [...document.querySelectorAll(`#${id} .dirty`)];
 function show() {
   if (ME.must_change && location.hash !== "#account") { location.hash = "#account"; return; }
   const id = (location.hash || "#overview").slice(1);
+  if (currentSection && currentSection !== id && dirtyIn(currentSection).length) {
+    if (!confirm(tr("Some changes on this page are not saved. Leave anyway?"))) { history.replaceState(null, "", "#" + currentSection); return; }
+    dirtyIn(currentSection).forEach(c => setDirty(c, false));
+  }
+  currentSection = id;
   document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === id));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
   document.querySelectorAll(".tabbar a").forEach(a => a.classList.toggle("active", a.dataset.tabs.split(" ").includes(id)));
   if (id === "overview" || id === "ai") refreshStatus();
-  if (id === "schedule") loadSchedule();
+  if (id === "overview" && !IS_USER) loadOverview();
+  if (id === "schedule" || id === "tasks") loadSchedule();
+  if (id === "newprofile" && !IS_USER) wzRender();
   if (id === "history") loadHistory();
   if (id === "prefs") loadPrefs();
   if (id === "run") pollRun();
-  if (id === "phone") { loadRemote(); loadHeartbeat(); }
+  if (id === "phone" || id === "security") { loadRemote(); loadHeartbeat(); }
   if (id === "cold" && !IS_USER) loadCold();
   if (id === "users") loadUsers();
-  if (id === "telegram" && !IS_USER) loadBots();
+  if (id === "bots" && !IS_USER) loadBots();
   if (id === "logs" && !IS_USER) openLogs();
   if (id === "account") $("meName").textContent = ME.username || "";
   if (window.innerWidth < 760) window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", show);
+
+// ---------- unsaved changes (admin) ----------
+const NODIRTY = new Set(["prefFilter", "logQ", "logKind", "logDay", "coldDays", "coldMin", "coldExtra", "cvFile", "totpCode",
+  "totpCode2", "newRole", "newRoleLevel", "newExclude", "addName", "addToken", "wzName", "wzCandidate", "wzMunis", "wzNotes",
+  "wzProfile", "wzFinn", "wzTime", "wzBot", "wzCv", "myPwOld", "myPwNew", "myPwNew2", "profileSel"]);
+function setDirty(card, on) {
+  card.classList.toggle("dirty", on);
+  const tag = card.querySelector(":scope > .dirtytag");
+  if (on && !tag) card.insertAdjacentHTML("afterbegin", `<span class="dirtytag">● ${esc(tr("not saved"))}</span>`);
+  if (!on && tag) tag.remove();
+}
+function markDirty(e) {
+  const el = e.target;
+  if (IS_USER || !el.matches || !el.matches("input, select, textarea") || NODIRTY.has(el.id) || el.name === "loginAlerts" || !el.closest("main")) return;
+  const card = el.closest(".botcard, .card");
+  if (card && !card.classList.contains("dirty")) setDirty(card, true);
+}
+document.addEventListener("input", markDirty);
+document.addEventListener("change", markDirty);
+window.addEventListener("beforeunload", e => { if (document.querySelector("main .dirty")) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---------- settings ----------
 async function loadSettings() {
@@ -990,14 +1150,39 @@ async function loadSettings() {
   $("deleteProfileBtn").disabled = settings.profiles.length < 2;
   $("BOT").innerHTML = `<option value="">${esc(tr("(none)"))}</option>` + settings.bots.map(b =>
     `<option value="${esc(b.id)}" ${b.id === settings.values.BOT ? "selected" : ""}>${esc(b.name || b.id)}${b.handle ? " (@" + esc(b.handle) + ")" : ""}${b.token_set ? "" : " " + esc(tr("(no token)"))}</option>`).join("");
-  document.querySelectorAll(".ptag").forEach(el => el.remove());
+  document.querySelectorAll(".ptag, .pbanner").forEach(el => el.remove());
   const pname = settings.profiles.find(x => x.id === PROFILE)?.name || "";
-  if (settings.profiles.length > 1) for (const id of ["prefs", "search", "telegram", "history"]) {
+  if (!IS_USER) {
+    const cur = settings.profiles.find(x => x.id === PROFILE) || {};
+    const bot = settings.bots.find(b => b.id === settings.values.BOT);
+    const botName = bot ? (bot.name || bot.id) : "";
+    const banner = `<div class="pbanner notr">👤 <b>${esc(cur.name || PROFILE)}</b> · 🤖 ${botName ? esc(botName) : `<span class="logerr">${esc(tr("no bot"))}</span>`}` +
+      `${cur.issue ? ` · <span class="logerr">⚠ ${esc(tr(cur.issue))}</span>` : ""}<a href="#" onclick="return focusProfilePick()">${esc(tr("Change profile"))}</a></div>`;
+    for (const id of ["prefs", "search", "telegram", "schedule", "run", "cold", "history"]) {
+      const h = document.querySelector(`#${id} h2`); if (h) h.insertAdjacentHTML("afterend", banner);
+    }
+    $("runFull").textContent = botName ? tr("Full run, sent to {bot}", { bot: botName }) : tr("Full run");
+  }
+  if (IS_USER && settings.profiles.length > 1) for (const id of ["prefs", "search", "telegram", "history"]) {
     const h = document.querySelector(`#${id} h2`); if (h) h.insertAdjacentHTML("beforeend", `<span class="ptag notr">${esc(pname)}</span>`);
   }
   langState();
 }
+function focusProfilePick() {
+  window.scrollTo(0, 0);
+  const s = $("profileSel"); s.focus();
+  try { s.showPicker(); } catch {}
+  return false;
+}
+async function goProfile(id, section) {
+  if (id !== PROFILE) await pickProfile(id);
+  location.hash = "#" + section;
+  return false;
+}
 async function pickProfile(id) {
+  if (id === "__new" && !IS_USER) { $("profileSel").value = PROFILE; startWizard(); return; }
+  if (document.querySelector("main .dirty") && !confirm(tr("Some changes on this page are not saved. Leave anyway?"))) { $("profileSel").value = PROFILE; return; }
+  document.querySelectorAll("main .dirty").forEach(c => setDirty(c, false));
   if (id === "__new") {
     const name = prompt(tr("Name of the new profile (e.g. Anna):"));
     if (!name) { $("profileSel").value = PROFILE; return; }
@@ -1328,16 +1513,12 @@ async function refreshStatus() {
     ["bad", tr("No scheduled run")];
   const alerts = (settings && settings.values.LANGUAGE) || "en";
   $("checks").innerHTML =
-    (settings && settings.profiles.length > 1 ? li(settings.profiles.every(x => !x.issue) ? "ok" : "warn", tr("Profiles"),
-      settings.profiles.map(x => esc(x.name) + (x.issue ? ": " + esc(tr(x.issue)) : " ✓")).join(" · "), "search") : "") +
-    li(s.name ? "ok" : "warn", tr("Name"), s.name ? tr("Set") : tr("Not set"), "search") +
-    li(prof[0], tr("Profile"), prof[1], "search") +
-    li(tg[0], "Telegram", tg[1], "telegram") +
+    li(s.telegram.listener ? "ok" : "warn", tr("Telegram taps"), s.telegram.listener ? tr("Listening: taps are saved within seconds")
+      : tr("Not listening: taps are read by the backup click check"), "tasks") +
     (s.ai.provider === "gemini"
       ? li(s.ai.gemini_key ? "ok" : "bad", tr("AI: Gemini"), s.ai.gemini_key ? tr("API key saved, model {model} (use Test key to check)", { model: esc(s.ai.gemini_model) }) : tr("API key missing"), "ai")
       : li(claudeLine[0], tr("AI: Claude"), claudeLine[1], "ai")) +
     li(s.sources.nav || s.sources.finn || s.sources.linkedin ? "ok" : "bad", tr("Sources"), sourcesLine(s), "sources") +
-    li(sched[0], tr("Schedule"), sched[1], "schedule") +
     li("ok", tr("Language"), esc(tr("Telegram alerts in {tg}, dashboard in {ui} (🌐 button at the top)", { tg: langName(alerts), ui: langName(UI) }))) +
     li(s.remote.host && s.remote.password_set && s.remote.service ? "ok" : "off", tr("Phone access"),
        s.remote.host && s.remote.password_set && s.remote.service ? esc(s.remote.url) : tr("Not set up (optional)"), "phone");
@@ -1368,6 +1549,135 @@ function renderUserOverview(s) {
   const statsHtml = [["ads", "ads seen"], ["sorted", "sorted"], ["relevant", "relevant"], ["sent", "sent"], ["kept", "kept"], ["rejected", "rejected"]]
     .map(([k, l]) => `<div class="stat"><b>${d[k] ?? 0}</b><span>${tr(l)}</span></div>`).join("");
   $("stats").innerHTML = statsHtml; $("stats2").innerHTML = statsHtml;
+}
+
+// ---------- overview (admin): one card per profile ----------
+function liP(state, what, text, pid, section) {
+  return `<li><span class="dot ${state}"></span><span class="what">${esc(what)}</span><span>${text}</span>` +
+    (section ? `<a class="go" href="#${section}" onclick="goProfile('${esc(pid)}', '${section}'); return false">${tr("Open")}</a>` : "") + "</li>";
+}
+function profileChecks(p) {
+  const c = [];
+  c.push(!p.bot ? ["bad", tr("Bot"), tr("No Telegram bot"), "telegram"]
+    : !p.bot.ready ? ["warn", tr("Bot"), tr("{bot}: token or chat missing", { bot: esc(p.bot.name) }), "telegram"]
+    : ["ok", tr("Bot"), esc(p.bot.name), "telegram"]);
+  const t = p.profile_text;
+  c.push(!t.exists ? ["bad", tr("Profile text"), tr("Missing"), "search"] : t.is_template ? ["warn", tr("Profile text"), tr("Still the template"), "search"]
+    : ["ok", tr("Profile text"), tr("Filled in"), "search"]);
+  const s = p.schedule;
+  c.push(s && s.scheduled ? ["ok", tr("Schedule"), tr("Every day at {time}, next {next}", { time: esc(s.time), next: esc(s.next || "?") }), "schedule"]
+    : ["bad", tr("Schedule"), tr("No scheduled run"), "schedule"]);
+  if (p.finn.on) c.push(p.finn.shared ? ["warn", tr("Finn alert"), tr("No alert name: this profile reads every Finn alert email"), "search"]
+    : ["ok", tr("Finn alert"), p.finn.subject ? esc(p.finn.subject) : tr("Every Finn alert (only profile)"), "search"]);
+  c.push(p.cv.uploaded ? ["ok", tr("CV"), p.cv.facts ? tr("Uploaded and read") : tr("Uploaded, not read yet"), "search"]
+    : ["off", tr("CV"), tr("None: the application kit has no CV facts"), "search"]);
+  c.push(p.cold ? ["ok", tr("Cold start"), tr("{date}: {n} interesting ad(s)", { date: esc(p.cold.finished), n: p.cold.n }), "cold"]
+    : ["off", tr("Cold start"), tr("Never run"), "cold"]);
+  return c;
+}
+function profileCard(p) {
+  const s = p.schedule, w = p.week || {};
+  const stat = (n, label) => `<div class="stat"><b>${n ?? 0}</b><span>${esc(label)}</span></div>`;
+  return `<div class="card pcard${p.id === PROFILE ? " current" : ""}">
+    <div class="pcard-head"><div><b class="notr">${esc(p.name)}</b>${p.id === PROFILE ? ` <span class="badge none">${tr("selected")}</span>` : ""}
+      <div class="hint">${s && s.last ? tr("Last run: {last}", { last: esc(lastRun(s)) }) : tr("No run yet.")}</div></div>
+      <button onclick="goProfile('${esc(p.id)}', 'prefs')">${tr("Open")}</button></div>
+    <div class="mini">${stat(w.sent, tr("sent (7 days)"))}${stat(w.kept, tr("kept"))}${stat(w.rejected, tr("rejected"))}</div>
+    <ul class="checks">${profileChecks(p).map(x => liP(x[0], x[1], x[2], p.id, x[3])).join("")}</ul>
+  </div>`;
+}
+let overviewRows = [];
+async function loadOverview() {
+  try {
+    const r = await api("/api/overview");
+    overviewRows = r.profiles;
+    $("profileCards").innerHTML = r.profiles.map(profileCard).join("");
+  } catch (e) { $("profileCards").innerHTML = `<div class="card">${esc(e.message)}</div>`; }
+}
+
+// ---------- new profile assistant (admin) ----------
+let wz = { id: "", step: 1 };
+function startWizard() {
+  if (!wz.id || wz.step >= 6) {
+    wz = { id: "", step: 1 };
+    ["wzName", "wzCandidate", "wzMunis", "wzNotes", "wzProfile", "wzFinn", "wzCv"].forEach(i => $(i).value = "");
+  }
+  location.hash = "#newprofile";
+  wzRender();
+}
+function wzRender() {
+  document.querySelectorAll("#newprofile [data-step]").forEach(c => c.hidden = +c.dataset.step !== wz.step);
+  const names = [tr("Name and area"), tr("Profile text"), tr("Telegram bot"), tr("Finn alert"), tr("Daily time")];
+  $("wzSteps").innerHTML = names.map((n, i) => `<span class="${i + 1 === wz.step ? "on" : i + 1 < wz.step ? "done" : ""}">${i + 1}. ${esc(n)}</span>`).join("");
+  if (wz.step === 3 && settings) $("wzBot").innerHTML = `<option value="">${esc(tr("(none)"))}</option>` + settings.bots.map(b =>
+    `<option value="${esc(b.id)}" ${b.id === settings.values.BOT ? "selected" : ""}>${esc(b.name || b.id)}${b.handle ? " (@" + esc(b.handle) + ")" : ""}</option>`).join("");
+}
+function wzGo(n) {
+  wz.step = n; $("wzMsg").className = "msg"; $("wzMsg").textContent = "";
+  wzRender();
+  if (n === 6) wzFinish();
+}
+async function wzStep(fn) {
+  const btn = event && event.target;
+  await busy(btn, async () => { try { await fn(); } catch (e) { msg("wzMsg", "bad", e.message); } });
+}
+async function wzCreate() {
+  await wzStep(async () => {
+    const name = $("wzName").value.trim();
+    if (!name) throw new Error(tr("The profile needs a name"));
+    if (!wz.id) {
+      wz.id = (await api("/api/profiles", { name })).id;
+      PROFILE = wz.id; try { localStorage.setItem("profile", PROFILE); } catch {}
+    }
+    const body = { PROFILE_NAME: name, CANDIDATE_NAME: $("wzCandidate").value.trim() || name };
+    if ($("wzMunis").value.trim()) body.area = { municipalities: [], extra: $("wzMunis").value, counties: [] };
+    await api("/api/settings", body);
+    await loadSettings();
+    if (!$("wzFinn").value) $("wzFinn").value = name;
+    wzGo(2);
+  });
+}
+async function wzUploadCv() {
+  await wzStep(async () => {
+    const f = $("wzCv").files[0];
+    if (!f) throw new Error(tr("Choose a PDF or Word file first."));
+    msg("wzMsg", "info", tr("Uploading and reading the CV… (about a minute)"));
+    const form = new FormData(); form.append("file", f);
+    await apiForm("/api/cv/upload", form);
+    msg("wzMsg", "ok", tr("CV saved. Now click Draft it from the CV, or write the text yourself."));
+  });
+}
+async function wzDraft() {
+  await wzStep(async () => {
+    msg("wzMsg", "info", tr("The AI is writing a draft from the CV… (about a minute)"));
+    const r = await api("/api/profile/draft", { language: UI, notes: $("wzNotes").value });
+    $("wzProfile").value = r.text;
+    msg("wzMsg", "ok", tr("Draft written. Read it, correct what is wrong, then save."));
+  });
+}
+async function wzSaveProfile() {
+  await wzStep(async () => {
+    const text = $("wzProfile").value.trim();
+    if (!text) throw new Error(tr("Write the profile text, or skip this step."));
+    await api("/api/profile", { text });
+    wzGo(3);
+  });
+}
+async function wzSaveBot() {
+  await wzStep(async () => { await api("/api/settings", { BOT: $("wzBot").value }); await loadSettings(); wzGo(4); });
+}
+async function wzSaveFinn() {
+  await wzStep(async () => { await api("/api/settings", { FINN_SUBJECT: $("wzFinn").value.trim() }); await loadSettings(); wzGo(5); });
+}
+async function wzSaveTime() {
+  await wzStep(async () => { await api("/api/schedule", { time: $("wzTime").value }); wzGo(6); });
+}
+async function wzFinish() {
+  try {
+    const r = await api("/api/overview");
+    const p = r.profiles.find(x => x.id === wz.id);
+    $("wzDone").innerHTML = p ? profileChecks(p).map(x => liP(x[0], x[1], x[2], p.id, x[3])).join("") : "";
+  } catch (e) { $("wzDone").innerHTML = li("bad", tr("Profile"), esc(e.message)); }
 }
 
 // ---------- users (admin) ----------
@@ -1670,6 +1980,7 @@ async function loadRemote() {
   if (!$("remoteHost").value) $("remoteHost").value = r.host || r.suggested_host || "";
   $("remotePwState").textContent = r.password_set ? tr("(saved)") : tr("(not set)");
   $("remoteUrl").textContent = r.url || tr("(save the Tailscale address first)");
+  $("phoneSetup").open = !(r.service && r.host && r.password_set);
   $("remoteChecks").innerHTML =
     li(r.service ? "ok" : "bad", tr("Always-on dashboard"), r.service ? tr("Running on port {port}", { port: r.port }) : tr("Not running")) +
     li(r.host ? "ok" : "bad", tr("Tailscale address"), r.host ? esc(r.host) : tr("Not set")) +
@@ -1762,7 +2073,8 @@ function renderCold(s) {
   const st = s.status || "";
   const mine = !s.profile || s.profile === PROFILE;
   document.querySelectorAll(".coldCount").forEach(b => { b.disabled = s.running; });
-  $("coldStart").hidden = !(st === "ready" && mine && s.estimate && s.estimate.ads);
+  $("coldStart").hidden = !(st === "ready" && mine);
+  $("coldStart").textContent = s.bot_name ? tr("Sort them and send the summary to {bot}", { bot: s.bot_name }) : tr("Sort them and send the summary");
   $("coldStop").hidden = !(s.running || st === "ready");
   const who = (s.profile_name || s.params) ? ` (${[((s.params || {}).platform || "").toUpperCase().replace("FINN", "Finn"), s.profile_name].filter(Boolean).join(", ")})` : "";
   if (st === "gathering") msg("coldMsg", "info", tr("Looking for the ads…") + who + (s.step ? " " + s.step : ""));
@@ -1780,20 +2092,30 @@ function renderCold(s) {
   const res = s.results || [];
   $("coldRecapCard").hidden = st !== "done";
   if (st === "done") {
-    $("coldRecapInfo").textContent = `${s.profile_name} · ${s.finished || ""}`;
-    $("coldRecap").innerHTML = res.length ? "<table>" + res.map(a =>
-      `<tr><td class="notr"><b>${a.score}/5</b>${a.new ? " 🆕" : ""}</td><td class="notr"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br><span class="hint">${esc(a.employer || "?")} · ${esc(a.municipal || "?")}${a.norwegian_required ? " · 🇳🇴" : ""}</span><br>${esc(a.summary || "")}</td></tr>`).join("") + "</table>"
-      : tr("No ad at or above the minimum score.");
+    $("coldRecapInfo").textContent = `${s.profile_name} · ${s.finished || ""}${s.bot_name ? " · 🤖 " + s.bot_name : ""}`;
+    $("coldRecap").innerHTML = recapTable(res);
   }
+  const hist = (s.history || []).slice(st === "done" ? 1 : 0);  // the newest is the summary above
+  $("coldHistCard").hidden = !hist.length;
+  $("coldHist").innerHTML = hist.map(h => {
+    const pr = h.params || {}, n = (h.results || []).length;
+    return `<details><summary class="notr">${esc(h.finished)} · <b>${esc(h.profile_name)}</b> · ${esc((pr.platform || "").toUpperCase().replace("FINN", "Finn"))} · ` +
+      `${esc(tr("{days} days, from {min}/5", { days: pr.days, min: pr.min_score }))} · ${esc(tr("{n} interesting ad(s)", { n }))}${h.bot ? " · 🤖 " + esc(h.bot) : ""}</summary>${recapTable(h.results || [])}</details>`;
+  }).join("");
   clearTimeout(coldTimer);
   if (s.running) coldTimer = setTimeout(loadCold, 3000);
+}
+function recapTable(res) {
+  return res.length ? "<table>" + res.map(a =>
+    `<tr><td class="notr"><b>${a.score}/5</b>${a.new ? " 🆕" : ""}</td><td class="notr"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br><span class="hint">${esc(a.employer || "?")} · ${esc(a.municipal || "?")}${a.norwegian_required ? " · 🇳🇴" : ""}</span><br>${esc(a.summary || "")}</td></tr>`).join("") + "</table>"
+    : tr("No ad at or above the minimum score.");
 }
 async function loadCold() {
   try { renderCold(await api("/api/coldstart")); } catch (e) { msg("coldMsg", "bad", e.message); }
 }
 async function coldCount(platform) {
   try {
-    renderCold(await api("/api/coldstart/count", { days: +$("coldDays").value, min_score: +$("coldMin").value, platform, extra: $("coldExtra").value }));
+    renderCold(await api("/api/coldstart/count", { days: +$("coldDays").value, min_score: +$("coldMin").value, platform, extra: $("coldExtra").value, auto: true }));
   } catch (e) { msg("coldMsg", "bad", e.message); }
 }
 async function coldStart() {
