@@ -220,8 +220,16 @@ def fetch_descriptions(con, ads: list[dict], delay: float | None = None, limit: 
 # ---------- live search (cold start) ----------
 
 SEARCH_URL = "https://www.finn.no/job/search"
-NORWAY = "0.20001"
-MAX_SEARCH_PAGES = 250  # 51 ads a page
+# Finn shows at most 50 pages (about 2,550 ads) per search, fewer than all of Norway over two
+# weeks: the search is made county by county (Finn's own location codes).
+COUNTIES = {
+    "AGDER": "1.20001.22042", "AKERSHUS": "1.20001.20003", "BUSKERUD": "1.20001.20007", "FINNMARK": "1.20001.20020",
+    "INNLANDET": "1.20001.22034", "MØRE OG ROMSDAL": "1.20001.20015", "NORDLAND": "1.20001.20018",
+    "OSLO": "1.20001.20061", "ROGALAND": "1.20001.20012", "SVALBARD": "1.20001.20506", "TELEMARK": "1.20001.20009",
+    "TROMS": "1.20001.20019", "TRØNDELAG": "1.20001.20016", "VESTFOLD": "1.20001.20008", "VESTLAND": "1.20001.22046",
+    "ØSTFOLD": "1.20001.20002",
+}
+MAX_SEARCH_PAGES = 50  # Finn's own limit per search
 
 
 def _text(fragment: str) -> str:
@@ -246,32 +254,44 @@ def parse_search_page(page_html: str) -> list[dict]:
     return cards
 
 
-def search(since: datetime, location: str = NORWAY, delay: float | None = None, progress=lambda text: None) -> list[dict]:
-    """Every ad published since `since`, newest first, from finn.no's job search (one request a
-    page, `delay` seconds apart). Sponsored cards (shown out of date order) never stop the walk."""
+def search(since: datetime, locations=None, delay: float | None = None, progress=lambda text: None) -> list[dict]:
+    """Every ad published since `since`, from finn.no's job search, one county after the other
+    (default: all), newest first, one request a page `delay` seconds apart. Sponsored cards
+    (shown out of date order) never stop the walk."""
     delay = config.FINN_SEARCH_DELAY_S if delay is None else delay
     session = _session()
     found = {}
-    for page in range(1, MAX_SEARCH_PAGES + 1):
-        if page > 1:
-            time.sleep(delay)
-        r = session.get(SEARCH_URL, params={"location": location, "sort": "PUBLISHED_DESC", "page": page}, timeout=30)
-        r.raise_for_status()
-        r.encoding = "utf-8"
-        cards = parse_search_page(r.text)
-        if not cards:
-            break
-        older = 0
-        for c in cards:
-            published = _when(c["published"])
-            if published and published < since:
-                older += not c["sponsored"]
-                continue
-            found.setdefault(c["code"], c)
-        progress(f"Finn: page {page}, {len(found)} ads")
-        if older:  # newest first: past the period, nothing newer comes after
-            break
+    first = True
+    for name, code in (locations or COUNTIES).items():
+        for page in range(1, MAX_SEARCH_PAGES + 1):
+            if not first:
+                time.sleep(delay)
+            first = False
+            r = session.get(SEARCH_URL, params={"location": code, "sort": "PUBLISHED_DESC", "page": page}, timeout=30)
+            if r.status_code == 404:  # past Finn's last page
+                if page == MAX_SEARCH_PAGES:
+                    log.warning("Finn: %s has more ads in the period than Finn shows; the oldest are missing", name)
+                break
+            r.raise_for_status()
+            r.encoding = "utf-8"
+            cards = parse_search_page(r.text)
+            if not cards or _page_done(cards, since, found):
+                progress(f"Finn: {name.title()}, {len(found)} ads")
+                break
+            progress(f"Finn: {name.title()}, page {page}, {len(found)} ads")
     return list(found.values())
+
+
+def _page_done(cards, since, found) -> bool:
+    """Add the cards of the period; True when this page already reaches older ads."""
+    older = 0
+    for c in cards:
+        published = _when(c["published"])
+        if published and published < since:
+            older += not c["sponsored"]
+            continue
+        found.setdefault(c["code"], c)
+    return older > 0  # newest first: past the period, nothing newer comes after
 
 
 def _when(value: str):

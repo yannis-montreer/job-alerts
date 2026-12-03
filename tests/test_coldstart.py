@@ -196,8 +196,8 @@ def test_a_finn_search_page_is_read_and_stops_at_the_period(monkeypatch):
     asked = []
 
     class Resp:
-        def __init__(self, text):
-            self.text, self.encoding = text, None
+        def __init__(self, text, status=200):
+            self.text, self.encoding, self.status_code = text, None, status
 
         def raise_for_status(self):
             pass
@@ -206,12 +206,14 @@ def test_a_finn_search_page_is_read_and_stops_at_the_period(monkeypatch):
         headers = {}
 
         def get(self, url, params=None, timeout=None):
-            asked.append(params)
+            asked.append((params["location"], params["page"]))
+            if params["location"] == "B":
+                return Resp("", 404)  # Finn's page limit
             return Resp(pages.get(params["page"], ""))
     monkeypatch.setattr(finn, "_session", Session)
     monkeypatch.setattr(finn.time, "sleep", lambda s: None)
     from datetime import datetime, timezone
-    cards = finn.search(datetime(2026, 11, 20, tzinfo=timezone.utc), delay=1)
+    cards = finn.search(datetime(2026, 11, 20, tzinfo=timezone.utc), locations={"OSLO": "A", "X": "B"}, delay=1)
     assert [c["code"] for c in cards] == ["1", "2", "3"]  # the old sponsored card does not stop the walk
-    assert [a["page"] for a in asked] == [1, 2] and asked[0]["sort"] == "PUBLISHED_DESC"
-    assert cards[0]["title"] == "Selger & r\u00e5dgiver" and cards[0]["employer"] == "Acme AS" and cards[0]["teaser"] == "Kort tekst"
+    assert asked == [("A", 1), ("A", 2), ("B", 1)]  # stops at the period, then the next county
+    assert cards[0]["title"] == "Selger & rådgiver" and cards[0]["employer"] == "Acme AS" and cards[0]["teaser"] == "Kort tekst"
