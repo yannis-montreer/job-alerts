@@ -270,7 +270,11 @@ def triage(con) -> int:
         log.info("Sorting (%s): nothing to sort", p.name or p.id)
         return 0
     log.info("Sorting (%s): %d ad(s) sent to %s", p.name or p.id, len(ads), config.AI_PROVIDER)
-    results = call_ai(build_prompt(con, ads))
+    return save_results(con, p, ads, call_ai(build_prompt(con, ads)))
+
+
+def save_results(con, p, ads, results) -> int:
+    """Store the AI's verdicts for these ads (an ad without a result stays to sort)."""
     by_id = {r["id"]: r for r in results}
     done = 0
     for i, ad in enumerate(ads, 1):

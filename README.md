@@ -41,6 +41,18 @@ Profiles are stored in `profiles.json` and `profiles/<id>/` (git-ignored); bot t
 (`TELEGRAM_BOT_TOKEN` for the first bot, `BOT_B2_TOKEN`... for the others). A setup from before
 profiles becomes profile `p1` with bot `b1` the first time a profile setting is saved.
 
+**Cold start (admin).** *Cold start* page, for the selected profile, e.g. a new profile or a new
+area: choose a period (7, 14 or 30 days), a minimum score and the sources, optionally an extra
+instruction for the AI, then **Count the ads**. NAV is read again from its feed for that
+profile's area, whatever is already stored; Finn and LinkedIn cannot be searched (their terms),
+so only the ads already received through their alert emails are used. Counting changes nothing
+for the profile. **Sort them and send the summary** shows first an estimate (ads, AI calls,
+minutes), then sorts in batches of 40 with the usual sorting, and sends ONE summary message to
+the profile's Telegram with the ads at or above the minimum score (also shown on the page).
+The ads sorted there are not sent again by the daily run. One cold start at a time, never at the
+same time as a daily run (`python -m jobalerts.coldstart gather|sort`, state in
+`data/coldstart.json`).
+
 ## How a run works
 
 `python -m jobalerts.run` (every morning, 07:30 by default):
@@ -355,6 +367,7 @@ same minute wait for each other, so new ads are fetched once.
 | `jobalerts/run.py` | One run: clicks, sources, sorting, sending, error reporting |
 | `jobalerts/nav.py` | NAV feed (test alone: `python -m jobalerts.nav`) |
 | `jobalerts/finn.py` | Finn alert emails, optional full-ad reading |
+| `jobalerts/coldstart.py` | Cold start: every open job for one profile, sorted, one summary |
 | `jobalerts/linkedin.py` | LinkedIn alert emails |
 | `jobalerts/mail.py` | Shared Gmail reading (read-only) and area filter for these emails |
 | `jobalerts/preferences.py` | Target roles and exclusions (`preferences.json`, git-ignored) |

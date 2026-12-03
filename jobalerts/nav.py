@@ -109,6 +109,22 @@ class Feed:
         return ad
 
 
+def make_record(uuid: str, entry: dict, ad: dict, modified) -> dict:
+    """The database row of a NAV ad, from its feed entry and its detail."""
+    return dict(
+        uuid=uuid,
+        date_modified=modified,
+        title=ad.get("title") or entry.get("title"),
+        employer=(ad.get("employer") or {}).get("name") or entry.get("businessName"),
+        municipal=entry.get("municipal"),
+        url=ad.get("link") or ad.get("sourceurl")
+        or f"https://arbeidsplassen.nav.no/stillinger/stilling/{uuid}",
+        application_url=ad.get("applicationUrl"),
+        description=html_to_text(ad.get("description")),
+        source="nav",
+    )
+
+
 def fetch_new_ads(con, since: datetime, profile_list=None):
     """Return active, never-seen ads in the area of at least one profile, with their description.
     Each one is handed to the profiles whose area it is in (matches table)."""
@@ -143,18 +159,7 @@ def fetch_new_ads(con, since: datetime, profile_list=None):
         if not wanted:
             stats["out_of_area"] += 1
             continue
-        record = dict(
-            uuid=uuid,
-            date_modified=modified,
-            title=ad.get("title") or entry.get("title"),
-            employer=(ad.get("employer") or {}).get("name") or entry.get("businessName"),
-            municipal=entry.get("municipal"),
-            url=ad.get("link") or ad.get("sourceurl")
-            or f"https://arbeidsplassen.nav.no/stillinger/stilling/{uuid}",
-            application_url=ad.get("applicationUrl"),
-            description=html_to_text(ad.get("description")),
-            source="nav",
-        )
+        record = make_record(uuid, entry, ad, modified)
         if db.insert_ad(con, record):
             stats["new"] += 1
             new_ads.append(record)

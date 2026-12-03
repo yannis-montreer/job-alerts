@@ -43,7 +43,7 @@ from dotenv import dotenv_values, load_dotenv
 from flask import Flask, abort, g, jsonify, redirect, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import config, cvdocs, db, finn, linkedin, listener, logs, preferences, profiles, telegram, texts, totp, triage, users
+from . import coldstart, config, cvdocs, db, finn, linkedin, listener, logs, preferences, profiles, telegram, texts, totp, triage, users
 
 ROOT = config.ROOT
 ENV_PATH = ROOT / ".env"
@@ -274,7 +274,8 @@ def _audit(resp):
 
 
 AUDIT_LABELS = {
-    "/login": "Login", "/api/schedule/mailread": "Early email read changed", "/api/settings": "Settings saved", "/api/profile": "Profile text saved",
+    "/login": "Login", "/api/coldstart/count": "Cold start: ads counted", "/api/coldstart/start": "Cold start: sorting started",
+    "/api/coldstart/stop": "Cold start stopped", "/api/schedule/mailread": "Early email read changed", "/api/settings": "Settings saved", "/api/profile": "Profile text saved",
     "/api/preferences": "Preferences saved", "/api/schedule": "Schedule changed", "/api/run": "Run started from the dashboard",
     "/api/profiles": "Profile created", "/api/profiles/delete": "Profile deleted", "/api/bots": "Bot added (by a user)",
     "/api/bots/add": "Bot added", "/api/bots/update": "Bot changed", "/api/bots/assign": "Bot alerts changed",
@@ -1608,6 +1609,87 @@ def save_catchup():
             schedule_task(t["name"], remove=True)
     schedule_task(name, "-m jobalerts.run --collect-only", start, every_minutes=10, for_hours=hours, limit_minutes=5)
     return jsonify(ok=True, **schedule_state())
+
+
+# ---------- cold start (admin): every job still open for one profile, sorted, one summary ----------
+
+_cold = {"proc": None}
+
+
+def _cold_running() -> bool:
+    p = _cold["proc"]
+    return p is not None and p.poll() is None
+
+
+def _cold_launch(phase: str):
+    args = [str(PYTHONW if PYTHONW.exists() else sys.executable), "-m", "jobalerts.coldstart", phase]
+    _cold["proc"] = subprocess.Popen(args, cwd=str(ROOT))
+
+
+def cold_state() -> dict:
+    s = coldstart.load()
+    running = _cold_running()
+    if not running and s.get("status") in ("gathering", "sorting"):  # the process ended without saying so
+        s = coldstart.update(status="failed", error=s.get("error") or "The cold start stopped unexpectedly (see Logs, Runs).")
+    p = profiles.get(s.get("profile", ""))
+    out = {k: s.get(k) for k in ("status", "params", "step", "found", "already_sorted", "estimate", "progress",
+                                 "results", "error", "finished", "started")}
+    return dict(out, running=running, profile=s.get("profile"), profile_name=(p.name or p.id) if p else "")
+
+
+@app.get("/api/coldstart")
+def get_coldstart():
+    return jsonify(ok=True, **cold_state())
+
+
+@app.post("/api/coldstart/count")
+def coldstart_count():
+    """Step 1: fetch and count the candidate ads for the selected profile (nothing is sorted yet)."""
+    body = request.get_json(force=True) or {}
+    if _cold_running():
+        raise UserError("A cold start is already running")
+    days = int(body.get("days", 14))
+    min_score = int(body.get("min_score", 4))
+    sources = [x for x in body.get("sources") or [] if x in coldstart.SOURCES]
+    if days not in coldstart.DAYS or not 1 <= min_score <= 5 or not sources:
+        raise UserError("Choose a period, a minimum score and at least one source")
+    p = profiles.current()
+    if profiles.issue(p):
+        raise UserError(f"This profile is not ready: {profiles.issue(p)}")
+    coldstart.save(dict(status="gathering", step="starting", profile=p.id, started=datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        params=dict(days=days, min_score=min_score, sources=sources,
+                                    extra=str(body.get("extra", ""))[:1000])))
+    _cold_launch("gather")
+    return jsonify(ok=True, **cold_state())
+
+
+@app.post("/api/coldstart/start")
+def coldstart_start():
+    """Step 2, after the estimate: sort the counted ads and send the summary."""
+    if _cold_running():
+        raise UserError("A cold start is already running")
+    s = coldstart.load()
+    if s.get("status") != "ready":
+        raise UserError("Count the ads first")
+    if not s.get("todo"):
+        raise UserError("Nothing to sort")
+    body = request.get_json(force=True) or {}
+    if "extra" in body:
+        coldstart.update(params=dict(s["params"], extra=str(body["extra"])[:1000]))
+    _cold_launch("sort")
+    coldstart.update(status="sorting", progress=dict(done=0, total=len(s["todo"])))
+    return jsonify(ok=True, **cold_state())
+
+
+@app.post("/api/coldstart/stop")
+def coldstart_stop():
+    if _cold_running():
+        _cold["proc"].kill()
+        _cold["proc"].wait(timeout=10)
+    s = coldstart.load()
+    if s.get("status") in ("gathering", "sorting", "ready"):
+        coldstart.update(status="stopped", error="")
+    return jsonify(ok=True, **cold_state())
 
 
 @app.post("/api/schedule/mailread")

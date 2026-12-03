@@ -57,6 +57,10 @@ def isolated_preferences(tmp_path, monkeypatch):
     from jobalerts import triage
     monkeypatch.setattr(triage, "claude_json", _no_ai)  # never a real AI call (tests patch what they need)
     monkeypatch.delenv("MIDDLEMAN_SITES", raising=False)
+    monkeypatch.setattr(config, "FINN_TRASH_READ", False)  # never from the real .env
+    from jobalerts import coldstart
+    monkeypatch.setattr(coldstart, "state_path", lambda: tmp_path / "coldstart.json")  # never the real one
+    monkeypatch.setattr(config, "LINKEDIN_TRASH_READ", False)
     for k in ("DASHBOARD_TOTP_SECRET", "DASHBOARD_TOTP_RECOVERY", "DASHBOARD_LOGIN_ALERTS"):
         monkeypatch.delenv(k, raising=False)
 
