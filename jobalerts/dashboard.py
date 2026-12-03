@@ -751,8 +751,9 @@ def save_settings():
         counties = {c.strip().upper() for c in body["area"].get("counties") or [] if c.strip()}
         if not munis:
             raise UserError("Pick at least one municipality")
-        area = ([] if munis == DEFAULT_MUNICIPALITIES else sorted(munis),
-                [] if counties == DEFAULT_COUNTIES else sorted(counties))
+        # both empty = the default area; chosen municipalities with no county = those municipalities only
+        area = (([], []) if munis == DEFAULT_MUNICIPALITIES and counties == DEFAULT_COUNTIES
+                else (sorted(munis), sorted(counties)))
     saved = save_profile_settings({k: updates.pop(k) for k in list(updates) if k in PROFILE_KEYS},
                                   updates.pop("TELEGRAM_BOT_TOKEN", None), area)
     if updates:

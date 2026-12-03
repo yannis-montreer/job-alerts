@@ -230,3 +230,11 @@ def test_finn_emails_are_split_by_their_subject(con, two, monkeypatch):
     assert (stats["emails"], stats["other_alerts"]) == (2, 1)
     assert not profiles.get("p1").wants_finn_email("Nye annonser: Job alert Anna")
     assert profiles.Profile(id="p9").wants_finn_email("anything")  # no filter: every alert
+
+
+def test_chosen_municipalities_without_county_mean_those_only():
+    from jobalerts.profiles import Profile
+    p = Profile(id="x", municipalities=["Oslo", "Bærum"], counties=[])
+    assert p.target_municipalities == {"OSLO", "BÆRUM"} and p.target_counties == set()
+    assert Profile(id="y", municipalities=["OSLO"], counties=["Akershus"]).target_counties == {"AKERSHUS"}
+    assert Profile(id="z").target_counties == {"OSLO", "AKERSHUS"}

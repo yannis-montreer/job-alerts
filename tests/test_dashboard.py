@@ -124,6 +124,15 @@ def test_default_area_is_stored_empty(client, env_file):
     assert p.municipalities == [] and p.counties == []
 
 
+def test_municipalities_without_county_are_stored_as_such(client, env_file):
+    from jobalerts import profiles
+    r = client.post("/api/settings", base_url=BASE, headers=H, json={
+        "area": {"municipalities": ["OSLO", "BÆRUM"], "extra": "", "counties": []}})
+    assert r.status_code == 200
+    p = profiles.all_profiles()[0]
+    assert p.municipalities == ["BÆRUM", "OSLO"] and p.counties == [] and p.target_counties == set()
+
+
 @pytest.mark.parametrize("body, error", [
     ({"LANGUAGE": "de"}, "Language"),
     ({"AI_PROVIDER": "chatgpt"}, "claude or gemini"),

@@ -58,7 +58,7 @@ class Profile:
     digest_min: int = 3
     norwegian: str = "flag"
     municipalities: list = field(default_factory=list)  # empty = default area
-    counties: list = field(default_factory=list)
+    counties: list = field(default_factory=list)  # empty: none if municipalities are set, else Oslo+Akershus
     finn_label: str = ""
     linkedin_label: str = ""
     finn_subject: str = ""      # only the Finn alert emails whose subject contains this ("" = all)
@@ -85,7 +85,10 @@ class Profile:
 
     @property
     def target_counties(self) -> set:
-        return {c.upper() for c in self.counties} or {"OSLO", "AKERSHUS"}
+        """Chosen municipalities and no county = those municipalities only (not all of Akershus)."""
+        if self.counties:
+            return {c.upper() for c in self.counties}
+        return set() if self.municipalities else {"OSLO", "AKERSHUS"}
 
     @property
     def finn_mailbox(self) -> str:

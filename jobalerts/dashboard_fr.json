@@ -55,7 +55,6 @@
   "Other municipalities": "Autres communes",
   "comma-separated, Norwegian names (e.g. Ringerike, Fredrikstad). Districts like Sandvika or Fornebu help for Finn locations.": "séparées par des virgules, noms norvégiens (ex. Ringerike, Fredrikstad). Des quartiers comme Sandvika ou Fornebu aident pour les lieux Finn.",
   "Counties": "Comtés",
-  "comma-separated (default: Oslo, Akershus)": "séparés par des virgules (par défaut : Oslo, Akershus)",
   "Save": "Enregistrer",
   "Profile": "Profil",
   "Sent as-is to the AI at each run. Describe experience, target roles, sectors, languages and what to reject. Only facts from your CV.": "Envoyé tel quel à l'IA à chaque run. Décris l'expérience, les postes visés, les secteurs, les langues et ce qu'il faut rejeter. Uniquement des faits de ton CV.",
@@ -727,5 +726,6 @@
   "Write the profile text, or skip this step.": "Écrivez le texte du profil, ou passez cette étape.",
   "Sort them and send the summary to {bot}": "Les trier et envoyer le récapitulatif à {bot}",
   "{days} days, from {min}/5": "{days} jours, dès {min}/5",
-  "{n} interesting ad(s)": "{n} offre(s) intéressante(s)"
+  "{n} interesting ad(s)": "{n} offre(s) intéressante(s)",
+  "comma-separated: every ad of these counties is kept too. Empty = only the municipalities above": "séparés par des virgules : toutes les offres de ces comtés sont gardées aussi. Vide = seulement les communes ci-dessus"
 }

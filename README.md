@@ -302,7 +302,8 @@ read your clicks before the script does.
 - In `.env`: `CANDIDATE_NAME` (your first name), `LANGUAGE` (Telegram messages and summaries,
   `en` or `fr`), `DASHBOARD_LANGUAGE` (`en` or `fr`), and optionally
   your search area (`TARGET_MUNICIPALITIES`, `TARGET_COUNTIES`; default Oslo, Akershus,
-  Drammen, Lier, Moss).
+  Drammen, Lier, Moss). On the dashboard, a profile with chosen municipalities and an empty county
+  list gets the ads of those municipalities only.
 - Copy `profile.example.md` to `profile.md` and describe yourself: experience, target roles,
   sectors, languages, what to reject. This is what the AI sorts against, so be concrete.
 
