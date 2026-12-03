@@ -1,11 +1,12 @@
-"""Cold start: NAV fetched again for one profile's area, the alert-email ads already received,
-sorted in batches with the usual sorting, marked as sent, and one summary message."""
+"""Cold start, one platform at a time: NAV fetched again for one profile's area, or finn.no's
+search (cards pre-sorted, promising ads read in full), sorted with the usual sorting, marked as
+sent, and one summary message."""
 import re
 
 import pytest
 
 from conftest import add_ad
-from jobalerts import coldstart, dashboard, db, nav, profiles, telegram, triage
+from jobalerts import coldstart, config, dashboard, db, finn, nav, profiles, telegram, triage
 from test_dashboard import BASE, H, client, env_file  # noqa: F401
 from test_profiles import two  # noqa: F401
 
@@ -44,31 +45,27 @@ def cold(con, two, monkeypatch):  # noqa: F811
     monkeypatch.setattr(nav, "Feed", FakeFeed)
     add_ad(con, "seen1", profile=None, title="Account executive")  # stored already, in Oslo: no new request for it
     con.execute("UPDATE ads SET municipal='OSLO' WHERE uuid='seen1'")
-    add_ad(con, "finn:1", profile=None, title="Sales rep", source="finn")
-    add_ad(con, "finn:2", profile=None, title="Barista", source="finn")
-    con.execute("UPDATE ads SET municipal='OSLO' WHERE uuid='finn:1'")
-    con.execute("UPDATE ads SET municipal='BERGEN' WHERE uuid='finn:2'")
     con.commit()
     return profiles.get("p1")
 
 
 def test_gather_fetches_nav_again_for_the_profiles_area(con, cold):
     db.set_meta(con, "nav_last_success", "2026-11-30T06:30:00+00:00")  # before the ads' date (1 Dec)
-    r = coldstart.gather(con, cold, 14, coldstart.SOURCES)
-    # n2 (Drammen) is outside p1's area, n3 was closed later, finn:2 is in Bergen
-    assert sorted(r["todo"]) == ["finn:1", "n1", "n4", "seen1"]
+    r = coldstart.gather(con, cold, 14, "nav")
+    # n2 (Drammen) is outside p1's area, n3 was closed later
+    assert sorted(r["todo"]) == ["n1", "n4", "seen1"]
     assert sorted(FakeFeed.opened) == ["n1", "n4"]  # seen1 was stored: not opened again
-    assert r["estimate"] == dict(ads=4, calls=1, minutes=2)
+    assert r["estimate"] == dict(ads=3, calls=1, minutes=2, pages=0)
     # counting hands nothing to the profile: its daily run is unchanged if nobody sorts
     assert not con.execute("SELECT 1 FROM matches WHERE profile_id='p1'").fetchone()
     # a new ad newer than the last daily NAV read goes to the other profiles of its area too
     assert con.execute("SELECT 1 FROM matches WHERE profile_id='p2' AND uuid='n1'").fetchone()
-    assert sorted(coldstart.gather(con, cold, 14, ["email", "nav"])["todo"]) == sorted(r["todo"])  # nothing sorted yet
+    assert sorted(coldstart.gather(con, cold, 14, "nav")["todo"]) == sorted(r["todo"])  # nothing sorted yet
 
 
 def test_an_old_ad_is_not_pushed_to_the_other_profiles(con, cold):
     db.set_meta(con, "nav_last_success", "2026-12-02T06:30:00+00:00")  # after the ads' date (1 Dec)
-    coldstart.gather(con, cold, 14, coldstart.SOURCES)
+    coldstart.gather(con, cold, 14, "nav")
     assert not con.execute("SELECT 1 FROM matches WHERE profile_id='p2'").fetchone()
 
 
@@ -76,7 +73,7 @@ def test_already_sorted_ads_are_not_sorted_again(con, cold):
     db.add_match(con, "p1", "seen1")
     con.execute("UPDATE matches SET triaged_at='2026-11-30', score=5, relevant=1, sent_at='2026-11-30' WHERE uuid='seen1'")
     con.commit()
-    r = coldstart.gather(con, cold, 14, coldstart.SOURCES)
+    r = coldstart.gather(con, cold, 14, "nav")
     assert "seen1" not in r["todo"] and r["already_sorted"] == 1
 
 
@@ -94,19 +91,61 @@ def test_sort_in_batches_marks_sent_and_sends_one_summary(con, cold, monkeypatch
     monkeypatch.setattr(coldstart, "BATCH", 2)
     monkeypatch.setattr(triage, "call_ai", fake_ai(prompts))
     monkeypatch.setattr(telegram, "api", lambda method, **k: sent.append(k["text"]) or {"message_id": 1})
-    todo = coldstart.gather(con, cold, 14, coldstart.SOURCES)["todo"]
+    todo = coldstart.gather(con, cold, 14, "nav")["todo"]
     results = coldstart.sort(con, cold, todo, 4, extra="Only sales roles")
     assert len(prompts) == 2 and all("Only sales roles" in p for p in prompts)
-    assert {(a["title"], a["score"]) for a in results[:2]} == {("Sales lead", 5), ("Sales rep", 5)}  # best first
-    assert {a["score"] for a in results} == {5, 4}
+    assert results[0]["title"] == "Sales lead" and [a["score"] for a in results] == [5, 4, 4]  # best first
     # every ad sorted here is marked sent: the daily run will not send it again
     with profiles.use(cold):
         assert telegram.pending_ads(con) == ([], [])
-    coldstart.send_summary(cold, results, len(todo), 14)
-    assert len(sent) == 1 and "Cold start: 4 interesting ad(s)" in sent[0] and "among 4 sorted" in sent[0]
+    coldstart.send_summary(cold, results, len(todo), 14, "nav")
+    assert len(sent) == 1 and "Cold start NAV: 3 interesting ad(s)" in sent[0] and "among 3 sorted" in sent[0]
     sent.clear()
-    coldstart.send_summary(cold, [], 4, 14)
-    assert "no interesting ad among the 4 sorted" in sent[0]
+    coldstart.send_summary(cold, [], 3, 14, "finn")
+    assert "Cold start Finn: no interesting ad among the 3 sorted" in sent[0]
+
+
+CARDS = [dict(code="101", title="Sales rep", employer="Acme", location="Oslo - Ullern", teaser="B2B software sales",
+              published="2026-12-02T10:00:00.000Z", sponsored=False),
+         dict(code="102", title="Account manager", employer="Beta", location="Bergen", teaser="",
+              published="2026-12-02T09:00:00.000Z", sponsored=False),
+         dict(code="103", title="Barista", employer="Kaffe", location="Oslo", teaser="Coffee",
+              published="2026-12-01T09:00:00.000Z", sponsored=False)]
+
+
+def test_finn_needs_the_permission_setting(con, cold, monkeypatch):
+    monkeypatch.setattr(config, "FINN_FETCH_PAGES", False)
+    monkeypatch.setattr(finn, "search", lambda *a, **k: pytest.fail("finn.no must not be searched"))
+    with pytest.raises(RuntimeError, match="permission"):
+        coldstart.gather(con, cold, 14, "finn")
+
+
+def test_finn_cards_are_pre_sorted_and_only_the_promising_ones_read_in_full(con, cold, monkeypatch):
+    monkeypatch.setattr(config, "FINN_FETCH_PAGES", True)
+    monkeypatch.setattr(finn, "search", lambda since, progress=None: CARDS)
+    r = coldstart.gather(con, cold, 14, "finn")
+    assert r["todo"] == ["finn:101", "finn:103"]  # Bergen is outside p1's area
+    assert r["teasers"] == {"finn:101": "B2B software sales", "finn:103": "Coffee"}
+    assert r["estimate"]["pages"] == 1 and r["estimate"]["calls"] == 2
+    row = con.execute("SELECT * FROM ads WHERE uuid='finn:101'").fetchone()
+    assert row["description"] == finn.LIMITED_INFO and row["url"] == "https://www.finn.no/101"  # the teaser is never stored
+    prompts, read = [], []
+    monkeypatch.setattr(triage, "call_ai", fake_ai(prompts))
+
+    def fetch(con_, ads, delay=None, limit=None, progress=None):
+        assert delay == config.FINN_SEARCH_DELAY_S
+        for ad in ads:
+            read.append(ad["uuid"])
+            ad["description"] = "Full ad: Sales rep selling B2B software."
+            con_.execute("UPDATE ads SET description=? WHERE uuid=?", (ad["description"], ad["uuid"]))
+        return {}
+    monkeypatch.setattr(finn, "fetch_descriptions", fetch)
+    results = coldstart.sort(con, cold, r["todo"], 4, teasers=r["teasers"])
+    assert read == ["finn:101"]  # the barista card scored 2: its page is never downloaded
+    assert len(prompts) == 2 and "Short text shown in the search: B2B software sales" in prompts[0]
+    assert "Full ad: Sales rep" in prompts[1] and "Barista" not in prompts[1]
+    assert [(a["uuid"], a["score"]) for a in results] == [("finn:101", 5)]
+    assert con.execute("SELECT COUNT(*) FROM matches WHERE profile_id='p1' AND sent_at IS NOT NULL").fetchone()[0] == 2
 
 
 def test_the_page_counts_then_sorts_and_is_for_the_admin(client, monkeypatch, two):  # noqa: F811
@@ -114,16 +153,21 @@ def test_the_page_counts_then_sorts_and_is_for_the_admin(client, monkeypatch, tw
     monkeypatch.setattr(dashboard, "_cold_launch", lambda phase: launched.append(phase) or running.append(phase))
     monkeypatch.setattr(dashboard, "_cold_running", lambda: bool(running))
     monkeypatch.setattr(profiles, "issue", lambda p: "")
-    bad = client.post("/api/coldstart/count", base_url=BASE, headers=H, json={"days": 9, "min_score": 4, "sources": ["nav"]})
+    bad = client.post("/api/coldstart/count", base_url=BASE, headers=H, json={"days": 9, "min_score": 4, "platform": "nav"})
     assert bad.status_code == 400
+    monkeypatch.setenv("FINN_FETCH_PAGES", "false")
+    r = client.post("/api/coldstart/count", base_url=BASE, headers=H, json={"days": 14, "min_score": 4, "platform": "finn"})
+    assert r.status_code == 400 and "permission" in r.get_json()["error"]
+    assert client.post("/api/coldstart/count", base_url=BASE, headers=H,
+                       json={"days": 14, "min_score": 4, "platform": "linkedin"}).status_code == 400
     assert client.post("/api/coldstart/start", base_url=BASE, headers=H, json={}).status_code == 400  # count first
     r = client.post("/api/coldstart/count", base_url=BASE, headers=H,
-                    json={"days": 14, "min_score": 4, "sources": ["nav", "email", "x"], "extra": "no shifts"})
+                    json={"days": 14, "min_score": 4, "platform": "nav", "extra": "no shifts"})
     assert r.status_code == 200 and launched == ["gather"]
     assert client.post("/api/coldstart/count", base_url=BASE, headers=H,
-                       json={"days": 14, "min_score": 4, "sources": ["nav"]}).status_code == 400  # one at a time
+                       json={"days": 14, "min_score": 4, "platform": "nav"}).status_code == 400  # one at a time
     running.clear()
-    assert coldstart.load()["params"] == dict(days=14, min_score=4, sources=["nav", "email"], extra="no shifts")
+    assert coldstart.load()["params"] == dict(days=14, min_score=4, platform="nav", extra="no shifts")
     coldstart.update(status="ready", todo=["a", "b"], estimate=dict(ads=2, calls=1, minutes=2), found=2, already_sorted=0)
     r = client.post("/api/coldstart/start", base_url=BASE, headers=H, json={"extra": "sales only"})
     assert r.status_code == 200 and launched == ["gather", "sort"] and coldstart.load()["params"]["extra"] == "sales only"
@@ -136,3 +180,38 @@ def test_an_ended_process_is_not_shown_as_running(client, monkeypatch):
     coldstart.save(dict(status="sorting", profile="p1"))
     s = client.get("/api/coldstart", base_url=BASE, headers=H).get_json()
     assert s["status"] == "failed" and "stopped unexpectedly" in s["error"]
+
+
+def test_a_finn_search_page_is_read_and_stops_at_the_period(monkeypatch):
+    def card(code, when, sponsored=False):
+        badge = '<w-badge variant="sponsored">Betalt plassering</w-badge>' if sponsored else ""
+        return (f'<article class="job-card" id="{code}"><a class="job-card-link h4" href="https://www.finn.no/job/ad/{code}">'
+                f'Selger &amp; r\u00e5dgiver</a><div><strong>Acme AS</strong></div><h3 class="h4">Kort tekst</h3>'
+                f'<ul><li class="min-w-0"><span class="block truncate">Oslo</span></li>'
+                f'<li><time dateTime="{when}">i dag</time></li></ul>{badge}</article>')
+    pages = {1: card("1", "2026-12-03T08:00:00.000Z") + card("9", "2026-10-01T08:00:00.000Z", sponsored=True)
+             + card("2", "2026-12-02T08:00:00.000Z"),
+             2: card("3", "2026-12-01T08:00:00.000Z") + card("4", "2026-11-01T08:00:00.000Z"),
+             3: card("5", "2026-10-30T08:00:00.000Z")}
+    asked = []
+
+    class Resp:
+        def __init__(self, text):
+            self.text, self.encoding = text, None
+
+        def raise_for_status(self):
+            pass
+
+    class Session:
+        headers = {}
+
+        def get(self, url, params=None, timeout=None):
+            asked.append(params)
+            return Resp(pages.get(params["page"], ""))
+    monkeypatch.setattr(finn, "_session", Session)
+    monkeypatch.setattr(finn.time, "sleep", lambda s: None)
+    from datetime import datetime, timezone
+    cards = finn.search(datetime(2026, 11, 20, tzinfo=timezone.utc), delay=1)
+    assert [c["code"] for c in cards] == ["1", "2", "3"]  # the old sponsored card does not stop the walk
+    assert [a["page"] for a in asked] == [1, 2] and asked[0]["sort"] == "PUBLISHED_DESC"
+    assert cards[0]["title"] == "Selger & r\u00e5dgiver" and cards[0]["employer"] == "Acme AS" and cards[0]["teaser"] == "Kort tekst"

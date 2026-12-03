@@ -605,19 +605,18 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
   <h2>Cold start</h2>
   <p class="lead">For the selected profile: every job still open over the last days, sorted by the AI, then one summary message on its Telegram. Useful for a new profile or a new area.</p>
   <div class="card">
-    <p class="hint">NAV is fetched again for this profile's area, whatever is already stored. Finn and LinkedIn cannot be searched (their terms): only the ads already received through their alert emails are used. The ads sorted here are not sent again by the daily run.</p>
+    <p class="hint">One platform at a time. NAV: fetched again for this profile's area, whatever is already stored. Finn: finn.no's job search, newest first, about one request a second (needs the Finn permission setting on, Sources page); the AI first looks at the cards, then reads in full only the promising ads. LinkedIn cannot be searched (its terms). The ads sorted here are not sent again by the daily run.</p>
     <div class="grid2">
       <div><label for="coldDays">Period</label>
         <select id="coldDays"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option></select></div>
       <div><label for="coldMin">Minimum score in the summary</label>
         <select id="coldMin"><option value="5">5/5 only</option><option value="4" selected>4/5 and more</option><option value="3">3/5 and more</option></select></div>
     </div>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="coldNav" checked> NAV (fetched again)</label>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="coldEmail" checked> Finn and LinkedIn ads already received</label>
     <label for="coldExtra">Extra instruction for the AI <span class="hint">optional, this search only, e.g. "only sales roles, no shift work"</span></label>
     <textarea id="coldExtra" rows="2" maxlength="1000"></textarea>
     <div class="row">
-      <button class="primary" id="coldCount" onclick="coldCount()">Count the ads</button>
+      <button class="primary coldCount" onclick="coldCount('nav')">Count NAV ads</button>
+      <button class="primary coldCount" onclick="coldCount('finn')">Search Finn</button>
       <button id="coldStart" onclick="coldStart()" hidden>Sort them and send the summary</button>
       <button id="coldStop" onclick="coldStop()" hidden>Stop</button>
     </div>
@@ -1762,15 +1761,16 @@ let coldTimer = null;
 function renderCold(s) {
   const st = s.status || "";
   const mine = !s.profile || s.profile === PROFILE;
-  $("coldCount").disabled = s.running;
+  document.querySelectorAll(".coldCount").forEach(b => { b.disabled = s.running; });
   $("coldStart").hidden = !(st === "ready" && mine && s.estimate && s.estimate.ads);
   $("coldStop").hidden = !(s.running || st === "ready");
-  const who = s.profile_name ? ` (${s.profile_name})` : "";
+  const who = (s.profile_name || s.params) ? ` (${[((s.params || {}).platform || "").toUpperCase().replace("FINN", "Finn"), s.profile_name].filter(Boolean).join(", ")})` : "";
   if (st === "gathering") msg("coldMsg", "info", tr("Looking for the ads…") + who + (s.step ? " " + s.step : ""));
   else if (st === "ready") msg("coldMsg", s.estimate.ads ? "ok" : "info", s.estimate.ads
     ? tr("{ads} ads to sort{who} ({found} found, {already} already sorted before): about {calls} AI call(s), about {minutes} min. It uses the Claude subscription like the daily runs.", { ads: s.estimate.ads, who, found: s.found, already: s.already_sorted, calls: s.estimate.calls, minutes: s.estimate.minutes })
+      + (s.estimate.pages ? " " + tr("About {pages} promising Finn ads will be read in full.", { pages: s.estimate.pages }) : "")
     : tr("Nothing new to sort{who}: {found} found, all already sorted before.", { who, found: s.found }));
-  else if (st === "sorting") msg("coldMsg", "info", tr("Sorting{who}: {done} of {total} ads…", { who, done: (s.progress || {}).done || 0, total: (s.progress || {}).total || 0 }));
+  else if (st === "sorting") msg("coldMsg", "info", tr("Sorting{who}: {done} of {total} ads…", { who, done: (s.progress || {}).done || 0, total: (s.progress || {}).total || 0 }) + ((s.progress || {}).step ? " (" + tr((s.progress || {}).step) + ")" : ""));
   else if (st === "done") msg("coldMsg", "ok", tr("Done{who}: {n} interesting ad(s), summary sent on Telegram.", { who, n: (s.results || []).length }));
   else if (st === "failed") msg("coldMsg", "bad", tr("Failed: {err}", { err: s.error || "?" }));
   else if (st === "stopped") msg("coldMsg", "info", tr("Stopped. The ads already sorted are kept."));
@@ -1789,12 +1789,9 @@ function renderCold(s) {
 async function loadCold() {
   try { renderCold(await api("/api/coldstart")); } catch (e) { msg("coldMsg", "bad", e.message); }
 }
-async function coldCount() {
+async function coldCount(platform) {
   try {
-    const sources = [];
-    if ($("coldNav").checked) sources.push("nav");
-    if ($("coldEmail").checked) sources.push("email");
-    renderCold(await api("/api/coldstart/count", { days: +$("coldDays").value, min_score: +$("coldMin").value, sources, extra: $("coldExtra").value }));
+    renderCold(await api("/api/coldstart/count", { days: +$("coldDays").value, min_score: +$("coldMin").value, platform, extra: $("coldExtra").value }));
   } catch (e) { msg("coldMsg", "bad", e.message); }
 }
 async function coldStart() {

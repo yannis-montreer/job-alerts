@@ -609,7 +609,6 @@
   "Cold start": "Démarrage à froid",
   "Every open job for a profile, at once": "Toutes les offres ouvertes pour un profil, d'un coup",
   "For the selected profile: every job still open over the last days, sorted by the AI, then one summary message on its Telegram. Useful for a new profile or a new area.": "Pour le profil choisi : toutes les offres encore ouvertes des derniers jours, triées par l'IA, puis un seul message récapitulatif sur son Telegram. Utile pour un nouveau profil ou une nouvelle zone.",
-  "NAV is fetched again for this profile's area, whatever is already stored. Finn and LinkedIn cannot be searched (their terms): only the ads already received through their alert emails are used. The ads sorted here are not sent again by the daily run.": "NAV est relu pour la zone de ce profil, quel que soit ce qui est déjà enregistré. Finn et LinkedIn ne peuvent pas être parcourus (leurs conditions) : seules les annonces déjà reçues par leurs e-mails d'alerte sont utilisées. Les annonces triées ici ne sont pas renvoyées par l'envoi quotidien.",
   "Period": "Période",
   "Last 7 days": "7 derniers jours",
   "Last 14 days": "14 derniers jours",
@@ -618,11 +617,8 @@
   "5/5 only": "5/5 seulement",
   "4/5 and more": "4/5 et plus",
   "3/5 and more": "3/5 et plus",
-  "NAV (fetched again)": "NAV (relu)",
-  "Finn and LinkedIn ads already received": "Annonces Finn et LinkedIn déjà reçues",
   "Extra instruction for the AI": "Consigne en plus pour l'IA",
   "optional, this search only, e.g. \"only sales roles, no shift work\"": "facultatif, pour cette recherche seulement, ex. « seulement des postes commerciaux, pas de travail posté »",
-  "Count the ads": "Compter les annonces",
   "Sort them and send the summary": "Les trier et envoyer le récapitulatif",
   "Stop": "Arrêter",
   "Summary": "Récapitulatif",
@@ -634,5 +630,12 @@
   "Failed: {err}": "Échec : {err}",
   "Stopped. The ads already sorted are kept.": "Arrêté. Les annonces déjà triées sont gardées.",
   "No ad at or above the minimum score.": "Aucune annonce au score minimum ou plus.",
-  "Stop the cold start? The ads already sorted are kept.": "Arrêter le démarrage à froid ? Les annonces déjà triées sont gardées."
+  "Stop the cold start? The ads already sorted are kept.": "Arrêter le démarrage à froid ? Les annonces déjà triées sont gardées.",
+  "One platform at a time. NAV: fetched again for this profile's area, whatever is already stored. Finn: finn.no's job search, newest first, about one request a second (needs the Finn permission setting on, Sources page); the AI first looks at the cards, then reads in full only the promising ads. LinkedIn cannot be searched (its terms). The ads sorted here are not sent again by the daily run.": "Une plateforme à la fois. NAV : relu pour la zone de ce profil, quel que soit ce qui est déjà enregistré. Finn : la recherche d'emplois de finn.no, les plus récentes d'abord, environ une requête par seconde (il faut le réglage d'autorisation Finn activé, page Sources) ; l'IA regarde d'abord les vignettes, puis ne lit en entier que les annonces prometteuses. LinkedIn ne peut pas être parcouru (ses conditions). Les annonces triées ici ne sont pas renvoyées par l'envoi quotidien.",
+  "Count NAV ads": "Compter les annonces NAV",
+  "Search Finn": "Chercher sur Finn",
+  "About {pages} promising Finn ads will be read in full.": "Environ {pages} annonces Finn prometteuses seront lues en entier.",
+  "pre-sorting the Finn cards": "pré-tri des vignettes Finn",
+  "reading the promising Finn ads": "lecture des annonces Finn prometteuses",
+  "sorting": "tri"
 }

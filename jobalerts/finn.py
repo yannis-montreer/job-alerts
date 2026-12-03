@@ -9,6 +9,10 @@ Respecting Finn's terms:
   apart, with a User-Agent that names the tool and FINN_CONTACT_EMAIL. Only the description is
   kept, in the local database, never shared.
 
+Live search (cold start only, with FINN_FETCH_PAGES on): finn.no's job search, newest first,
+read page by page about one request per second (FINN_SEARCH_DELAY_S), same User-Agent. Finn
+widened the permission to unconditional personal use, with no reselling of the data or service.
+
 Delete the stored Finn descriptions when the job search ends:  python -m jobalerts.finn --purge
 """
 import html
@@ -17,6 +21,7 @@ import logging
 import re
 import sys
 import time
+from datetime import datetime
 
 import requests
 
@@ -175,17 +180,26 @@ def page_url(ad) -> str:
     return f"https://www.finn.no/job/ad/{ad['uuid'].removeprefix('finn:')}"
 
 
-def fetch_descriptions(con, ads: list[dict]) -> dict:
-    """Download each new ad page once, slowly, and store its description. Failures keep the preview."""
-    stats = dict(fetched=0, failed=0, skipped=0)
+def _session() -> requests.Session:
     session = requests.Session()
     session.headers.update({"User-Agent": user_agent(), "Accept-Language": "nb-NO,nb;q=0.9,en;q=0.8"})
+    return session
+
+
+def fetch_descriptions(con, ads: list[dict], delay: float | None = None, limit: int | None = None,
+                       progress=lambda done, total: None) -> dict:
+    """Download each ad page once, slowly, and store its description. Failures keep the preview."""
+    stats = dict(fetched=0, failed=0, skipped=0)
+    session = _session()
+    delay = config.FINN_DELAY_S if delay is None else delay
+    limit = config.FINN_MAX_PAGES_PER_RUN if limit is None else limit
     for i, ad in enumerate(ads):
-        if i >= config.FINN_MAX_PAGES_PER_RUN:
+        if i >= limit:
             stats["skipped"] += 1
             continue
         if i:
-            time.sleep(config.FINN_DELAY_S)
+            time.sleep(delay)
+            progress(i, min(len(ads), limit))
         try:
             r = session.get(page_url(ad), timeout=30)
             r.raise_for_status()
@@ -201,6 +215,70 @@ def fetch_descriptions(con, ads: list[dict]) -> dict:
         ad["description"] = text
         stats["fetched"] += 1
     return stats
+
+
+# ---------- live search (cold start) ----------
+
+SEARCH_URL = "https://www.finn.no/job/search"
+NORWAY = "0.20001"
+MAX_SEARCH_PAGES = 250  # 51 ads a page
+
+
+def _text(fragment: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", fragment or "")).strip()
+
+
+def parse_search_page(page_html: str) -> list[dict]:
+    """The ad cards of one search page: code, title, employer, place, teaser, published, sponsored."""
+    cards = []
+    for m in re.finditer(r'<article[^>]*\bid="(\d+)"[^>]*>(.*?)</article>', page_html, flags=re.S):
+        code, body = m.group(1), m.group(2)
+        title = re.search(r'<a[^>]*class="[^"]*job-card-link[^"]*"[^>]*>(.*?)</a>', body, re.S)
+        if not title:
+            continue
+        employer = re.search(r"<strong>(.*?)</strong>", body, re.S)
+        teaser = re.search(r"<h3[^>]*>(.*?)</h3>", body, re.S)
+        place = re.search(r'<li class="min-w-0"><span[^>]*>(.*?)</span>', body, re.S)
+        when = re.search(r'dateTime="([^"]+)"', body)
+        cards.append(dict(code=code, title=_text(title.group(1)), employer=_text(employer.group(1)) if employer else "",
+                          location=_text(place.group(1)) if place else "", teaser=_text(teaser.group(1)) if teaser else "",
+                          published=when.group(1) if when else "", sponsored='variant="sponsored"' in body))
+    return cards
+
+
+def search(since: datetime, location: str = NORWAY, delay: float | None = None, progress=lambda text: None) -> list[dict]:
+    """Every ad published since `since`, newest first, from finn.no's job search (one request a
+    page, `delay` seconds apart). Sponsored cards (shown out of date order) never stop the walk."""
+    delay = config.FINN_SEARCH_DELAY_S if delay is None else delay
+    session = _session()
+    found = {}
+    for page in range(1, MAX_SEARCH_PAGES + 1):
+        if page > 1:
+            time.sleep(delay)
+        r = session.get(SEARCH_URL, params={"location": location, "sort": "PUBLISHED_DESC", "page": page}, timeout=30)
+        r.raise_for_status()
+        r.encoding = "utf-8"
+        cards = parse_search_page(r.text)
+        if not cards:
+            break
+        older = 0
+        for c in cards:
+            published = _when(c["published"])
+            if published and published < since:
+                older += not c["sponsored"]
+                continue
+            found.setdefault(c["code"], c)
+        progress(f"Finn: page {page}, {len(found)} ads")
+        if older:  # newest first: past the period, nothing newer comes after
+            break
+    return list(found.values())
+
+
+def _when(value: str):
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 def has_description(ad) -> bool:

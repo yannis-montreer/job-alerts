@@ -1,13 +1,19 @@
 """Cold start: for one profile, look again at every job still open over the last days, sort them
 with the AI, and send ONE summary message of the interesting ones.
 
-Useful for a new profile (or a new area). Started by the admin from the dashboard, in two steps:
-1. gather: NAV is read again from its feed, back `days` days, for this profile's area (a fresh
-   fetch, whatever is already stored). Finn and LinkedIn cannot be searched (their terms): only the
-   ads that already came through their alert emails are used.
-2. sort: the same sorting as every morning (profile text, preferences, past decisions), in batches,
-   plus an optional extra instruction for this run only. The ads sorted here are marked as sent,
-   so the daily run does not send them again; the summary lists those with score >= min_score.
+Useful for a new profile (or a new area). Started by the admin from the dashboard, one platform at
+a time, in two steps:
+1. gather (count):
+   - NAV: read again from its feed, back `days` days, for this profile's area (whatever is stored);
+   - Finn: finn.no's job search, newest first, back `days` days, about one request a second
+     (Finn's permission: personal use, no reselling; needs FINN_FETCH_PAGES and a contact email).
+     Only the cards are read: title, employer, place, a one-line teaser.
+   LinkedIn cannot be searched (its terms).
+2. sort: the same sorting as every morning (profile text, preferences, past decisions), plus an
+   optional extra instruction for this run only. Finn cards are first pre-sorted on their card;
+   only the promising ones (score >= PROMISING) have their full page downloaded and are sorted
+   again on it. The ads sorted here are marked as sent, so the daily run does not send them
+   again; the summary lists those with score >= min_score.
 
     python -m jobalerts.coldstart gather|sort   (parameters and progress in data/coldstart.json)
 """
@@ -19,16 +25,20 @@ import sys
 import traceback
 from datetime import datetime, timedelta, timezone
 
-from . import config, db, logs, mail, nav, profiles, telegram, triage
+from . import config, db, finn, logs, mail, nav, profiles, telegram, triage
 from .texts import t
 
 log = logging.getLogger(__name__)
 
 BATCH = 40  # ads per AI call
+PREVIEW_BATCH = 100  # Finn cards per AI call (short: title, employer, place, teaser)
+PROMISING = 3  # a Finn card with this score or more has its full page read and is sorted again
+PROMISING_SHARE = 0.3  # for the estimate only
 SECONDS_PER_BATCH = 120  # for the estimate shown before sorting
-MAX_ADS = 1500
+MAX_ADS = 2500
 DAYS = (7, 14, 30)
-SOURCES = ("nav", "email")
+PLATFORMS = ("nav", "finn")
+NAMES = {"nav": "NAV", "finn": "Finn"}
 
 
 def state_path():
@@ -88,7 +98,8 @@ def _nav(con, p, since: datetime, progress) -> list[str]:
         if ad is None or not nav.detail_in_target(ad, munis, p.target_counties):
             continue
         modified = item.get("date_modified") or entry.get("sistEndret")
-        if db.insert_ad(con, nav.make_record(uuid, entry, ad, modified)) and modified                 and _aware(datetime.fromisoformat(modified)) >= daily_since:
+        new = db.insert_ad(con, nav.make_record(uuid, entry, ad, modified))
+        if new and modified and _aware(datetime.fromisoformat(modified)) >= daily_since:
             # newer than the last daily NAV read: the next one would have handed it to the other
             # profiles of its area, but will now see it as known, so hand it to them here
             for o in others:
@@ -102,23 +113,53 @@ def _aware(d: datetime) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
-def _emails(con, p, since: datetime) -> list[str]:
-    """Finn / LinkedIn ads already received through alert emails, in the profile's area."""
-    rows = con.execute("SELECT uuid, municipal FROM ads WHERE source IN ('finn', 'linkedin') AND first_seen >= ?",
-                       (since.isoformat(timespec="seconds"),)).fetchall()
-    return [r["uuid"] for r in rows if mail.in_target(r["municipal"] or "", p)]
+def _finn(con, p, since: datetime, progress) -> tuple[list[str], dict]:
+    """Every Finn ad published since `since` in the profile's area, from finn.no's search (cards
+    only). Returns the ads and their one-line teasers."""
+    if not config.FINN_FETCH_PAGES:
+        raise RuntimeError("Finn search needs the Finn permission setting on (Sources, Finn)")
+    found, teasers = [], {}
+    for c in finn.search(since, progress=progress):
+        if not mail.in_target(c["location"], p):
+            continue
+        uuid = f"finn:{c['code']}"
+        db.insert_ad(con, dict(uuid=uuid, date_modified=c["published"] or None, title=c["title"],
+                               employer=c["employer"], municipal=c["location"].upper() or None,
+                               url=f"https://www.finn.no/{c['code']}", application_url=None,
+                               description=finn.LIMITED_INFO, source="finn"))
+        found.append(uuid)
+        if c["teaser"]:
+            teasers[uuid] = c["teaser"][:300]
+    return found, teasers
 
 
-def gather(con, p, days: int, sources, progress=lambda text: None) -> dict:
-    """The candidate ads not sorted yet for this profile. Nothing is handed to the profile here:
-    counting without sorting changes nothing for its daily run."""
+def estimate(con, platform: str, todo: list[str]) -> dict:
+    if platform != "finn":
+        calls = -(-len(todo) // BATCH)
+        return dict(ads=len(todo), calls=calls, minutes=round(calls * SECONDS_PER_BATCH / 60), pages=0)
+    have = {r["uuid"] for r in con.execute(
+        "SELECT uuid FROM ads WHERE uuid IN (%s) AND description IS NOT ?" % ",".join("?" * len(todo)),
+        (*todo, finn.LIMITED_INFO))} if todo else set()
+    cards = len(todo) - len(have)
+    pages = round(cards * PROMISING_SHARE)
+    calls = -(-cards // PREVIEW_BATCH) + -(-(pages + len(have)) // BATCH)
+    minutes = round((calls * SECONDS_PER_BATCH + pages * (config.FINN_SEARCH_DELAY_S + 1)) / 60)
+    return dict(ads=len(todo), calls=calls, minutes=minutes, pages=pages)
+
+
+def gather(con, p, days: int, platform: str, progress=lambda text: None) -> dict:
+    """The candidate ads not sorted yet for this profile, from one platform. Nothing is handed to
+    the profile here: counting without sorting changes nothing for its daily run."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    found = []
-    if "nav" in sources and config.SOURCE_NAV:
+    teasers = {}
+    if platform == "nav":
         progress("NAV: reading the feed")
-        found += _nav(con, p, since, progress)
-    if "email" in sources:
-        found += _emails(con, p, since)
+        found = _nav(con, p, since, progress)
+    elif platform == "finn":
+        progress("Finn: searching")
+        found, teasers = _finn(con, p, since, progress)
+    else:
+        raise ValueError(f"Unknown platform: {platform}")
     found = list(dict.fromkeys(found))
     sorted_before = {r["uuid"] for r in con.execute(
         "SELECT uuid FROM matches WHERE profile_id=? AND triaged_at IS NOT NULL", (p.id,))}
@@ -126,35 +167,69 @@ def gather(con, p, days: int, sources, progress=lambda text: None) -> dict:
         "SELECT uuid, first_seen FROM ads WHERE uuid IN (%s)" % ",".join("?" * len(found)), found)} if found else {}
     todo = sorted((u for u in found if u not in sorted_before), key=lambda u: newest.get(u, ""), reverse=True)[:MAX_ADS]
     already = len(found) - len([u for u in found if u not in sorted_before])
-    batches = -(-len(todo) // BATCH)
-    return dict(found=len(set(found)), already_sorted=already, todo=todo,
-                estimate=dict(ads=len(todo), calls=batches, minutes=round(batches * SECONDS_PER_BATCH / 60)))
+    return dict(found=len(found), already_sorted=already, todo=todo, estimate=estimate(con, platform, todo),
+                teasers={u: teasers[u] for u in todo if u in teasers})
 
 
 # ---------- 2. sort, then one summary ----------
 
-def sort(con, p, todo, min_score: int, extra: str = "", progress=lambda done, total: None) -> list[dict]:
-    """Sort in batches; each sorted ad is marked as sent (the summary replaces the daily messages)."""
+def _rows(con, uuids):
+    if not uuids:
+        return []
+    return con.execute("SELECT * FROM ads WHERE uuid IN (%s) ORDER BY first_seen" % ",".join("?" * len(uuids)),
+                       list(uuids)).fetchall()
+
+
+def _untriaged(con, p, uuids) -> list[str]:
+    if not uuids:
+        return []
+    return [r["uuid"] for r in con.execute(
+        "SELECT uuid FROM matches WHERE profile_id=? AND triaged_at IS NULL AND uuid IN (%s)" % ",".join("?" * len(uuids)),
+        (p.id, *uuids))]
+
+
+def _sort_batches(con, p, ads, size, extra, step, progress):
+    for i in range(0, len(ads), size):
+        batch = ads[i:i + size]
+        prompt = triage.build_prompt(con, batch)
+        if extra.strip():
+            prompt += "\n\n# EXTRA INSTRUCTION FOR THIS SEARCH (from the user)\n" + extra.strip()[:1000]
+        triage.save_results(con, p, batch, triage.call_ai(prompt))
+        progress(min(i + size, len(ads)), len(ads), step)
+
+
+def sort(con, p, todo, min_score: int, extra: str = "", teasers: dict | None = None,
+         progress=lambda done, total, step="": None) -> list[dict]:
+    """Sort; each sorted ad is marked as sent (the summary replaces the daily messages).
+    Finn ads known only by their card are pre-sorted on it; the promising ones are read in full
+    and sorted again."""
     for uuid in todo:  # handed to the profile now (not when the same job came from another source)
         db.add_match(con, p.id, uuid)
-    todo = [r["uuid"] for r in con.execute(
-        "SELECT uuid FROM matches WHERE profile_id=? AND triaged_at IS NULL AND uuid IN (%s)" % ",".join("?" * len(todo)),
-        (p.id, *todo))] if todo else []
-    total, done = len(todo), 0
+    todo = _untriaged(con, p, todo)
+    teasers = teasers or {}
     with profiles.use(p):
-        for i in range(0, total, BATCH):
-            uuids = todo[i:i + BATCH]
-            ads = con.execute("SELECT * FROM ads WHERE uuid IN (%s) ORDER BY first_seen" % ",".join("?" * len(uuids)),
-                              uuids).fetchall()
-            prompt = triage.build_prompt(con, ads)
-            if extra.strip():
-                prompt += ("\n\n# EXTRA INSTRUCTION FOR THIS SEARCH (from the user)\n" + extra.strip()[:1000])
-            triage.save_results(con, p, ads, triage.call_ai(prompt))
-            con.executemany("UPDATE matches SET sent_at=? WHERE profile_id=? AND uuid=? AND triaged_at IS NOT NULL "
-                            "AND sent_at IS NULL", [(db.now_iso(), p.id, u) for u in uuids])
+        cards = [dict(r) for r in _rows(con, todo) if r["source"] == "finn" and not finn.has_description(r)]
+        if cards:
+            for ad in cards:  # what the search page showed, for the pre-sort only (never stored)
+                if teasers.get(ad["uuid"]):
+                    ad["description"] = f"{finn.LIMITED_INFO}\nShort text shown in the search: {teasers[ad['uuid']]}"
+            _sort_batches(con, p, cards, PREVIEW_BATCH, extra, "pre-sorting the Finn cards", progress)
             con.commit()
-            done += len(uuids)
-            progress(done, total)
+            scores = {r["uuid"]: r["score"] for r in con.execute(
+                "SELECT uuid, score FROM matches WHERE profile_id=? AND uuid IN (%s)" % ",".join("?" * len(cards)),
+                (p.id, *[a["uuid"] for a in cards]))}
+            promising = [dict(uuid=a["uuid"], description=None) for a in cards if (scores.get(a["uuid"]) or 0) >= PROMISING]
+            if promising:
+                finn.fetch_descriptions(con, promising, delay=config.FINN_SEARCH_DELAY_S, limit=len(promising),
+                                        progress=lambda done, total: progress(done, total, "reading the promising Finn ads"))
+                read = [a["uuid"] for a in promising if a["description"]]
+                con.executemany("UPDATE matches SET triaged_at=NULL WHERE profile_id=? AND uuid=?", [(p.id, u) for u in read])
+                con.commit()
+        rest = _rows(con, _untriaged(con, p, todo))
+        _sort_batches(con, p, rest, BATCH, extra, "sorting", progress)
+        con.executemany("UPDATE matches SET sent_at=? WHERE profile_id=? AND uuid=? AND triaged_at IS NOT NULL "
+                        "AND sent_at IS NULL", [(db.now_iso(), p.id, u) for u in todo])
+        con.commit()
     return recap(con, p, todo, min_score)
 
 
@@ -171,14 +246,14 @@ def recap(con, p, uuids, min_score: int) -> list[dict]:
             for r in rows]
 
 
-def send_summary(p, results: list[dict], sorted_n: int, days: int):
+def send_summary(p, results: list[dict], sorted_n: int, days: int, platform: str = "nav"):
     """One message to the profile's bot (split only past Telegram's size limit)."""
     with profiles.use(p):
         bot = profiles.bot_of(p)
         if not results:
-            telegram.send_text(t("coldstart_none", n=sorted_n, days=days), bot=bot)
+            telegram.send_text(t("coldstart_none", n=sorted_n, days=days, source=NAMES.get(platform, platform)), bot=bot)
             return
-        chunk = [t("coldstart_title", n=len(results), total=sorted_n, days=days)]
+        chunk = [t("coldstart_title", n=len(results), total=sorted_n, days=days, source=NAMES.get(platform, platform))]
         for ad in results:
             line = telegram.format_digest_line(ad)
             if len("\n".join(chunk + [line])) > 3900:
@@ -209,15 +284,15 @@ def run_phase(phase: str) -> int:
         with RunLock():
             if phase == "gather":
                 update(status="gathering", step="starting", pid=os.getpid())
-                r = gather(con, p, int(params["days"]), params.get("sources") or SOURCES,
+                r = gather(con, p, int(params["days"]), params.get("platform", "nav"),
                            progress=lambda text: update(step=text))
                 update(status="ready", step="", **r)
             else:
                 todo = state.get("todo") or []
                 update(status="sorting", pid=os.getpid(), progress=dict(done=0, total=len(todo)))
-                results = sort(con, p, todo, int(params["min_score"]), params.get("extra", ""),
-                               progress=lambda done, total: update(progress=dict(done=done, total=total)))
-                send_summary(p, results, len(todo), int(params["days"]))
+                results = sort(con, p, todo, int(params["min_score"]), params.get("extra", ""), state.get("teasers"),
+                               progress=lambda done, total, step="": update(progress=dict(done=done, total=total, step=step)))
+                send_summary(p, results, len(todo), int(params["days"]), params.get("platform", "nav"))
                 update(status="done", results=results, finished=datetime.now().strftime("%Y-%m-%d %H:%M"))
                 logs.audit("Cold start finished", who="system", profile=p.name or p.id,
                            result=f"{len(results)} interesting of {len(todo)} sorted")

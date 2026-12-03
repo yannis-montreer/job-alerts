@@ -1650,14 +1650,17 @@ def coldstart_count():
         raise UserError("A cold start is already running")
     days = int(body.get("days", 14))
     min_score = int(body.get("min_score", 4))
-    sources = [x for x in body.get("sources") or [] if x in coldstart.SOURCES]
-    if days not in coldstart.DAYS or not 1 <= min_score <= 5 or not sources:
-        raise UserError("Choose a period, a minimum score and at least one source")
+    platform = str(body.get("platform", ""))
+    if days not in coldstart.DAYS or not 1 <= min_score <= 5 or platform not in coldstart.PLATFORMS:
+        raise UserError("Choose a period, a minimum score and a platform")
+    if platform == "finn" and not (_setting("FINN_FETCH_PAGES").lower() in ("1", "true", "yes", "on")
+                                   and _setting("FINN_CONTACT_EMAIL")):
+        raise UserError("Finn search needs the Finn permission setting on, with a contact email (Sources, Finn)")
     p = profiles.current()
     if profiles.issue(p):
         raise UserError(f"This profile is not ready: {profiles.issue(p)}")
     coldstart.save(dict(status="gathering", step="starting", profile=p.id, started=datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        params=dict(days=days, min_score=min_score, sources=sources,
+                        params=dict(days=days, min_score=min_score, platform=platform,
                                     extra=str(body.get("extra", ""))[:1000])))
     _cold_launch("gather")
     return jsonify(ok=True, **cold_state())

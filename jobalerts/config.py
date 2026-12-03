@@ -54,6 +54,7 @@ FINN_FETCH_PAGES = os.getenv("FINN_FETCH_PAGES", "").strip().lower() in ("1", "t
 FINN_CONTACT_EMAIL = os.getenv("FINN_CONTACT_EMAIL", "").strip()  # sent in the User-Agent, as Finn asks
 FINN_DELAY_S = 5          # between two page requests (Finn asked for at least 2-5 s)
 FINN_MAX_PAGES_PER_RUN = 30
+FINN_SEARCH_DELAY_S = 1  # cold start: between two finn.no requests (courtesy, so the bot protection does not block us)
 
 NAV_BASE = "https://pam-stilling-feed.nav.no"
 NAV_TOKEN = os.getenv("NAV_TOKEN", "").strip()

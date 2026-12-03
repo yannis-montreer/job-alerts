@@ -41,17 +41,21 @@ Profiles are stored in `profiles.json` and `profiles/<id>/` (git-ignored); bot t
 (`TELEGRAM_BOT_TOKEN` for the first bot, `BOT_B2_TOKEN`... for the others). A setup from before
 profiles becomes profile `p1` with bot `b1` the first time a profile setting is saved.
 
-**Cold start (admin).** *Cold start* page, for the selected profile, e.g. a new profile or a new
-area: choose a period (7, 14 or 30 days), a minimum score and the sources, optionally an extra
-instruction for the AI, then **Count the ads**. NAV is read again from its feed for that
-profile's area, whatever is already stored; Finn and LinkedIn cannot be searched (their terms),
-so only the ads already received through their alert emails are used. Counting changes nothing
-for the profile. **Sort them and send the summary** shows first an estimate (ads, AI calls,
-minutes), then sorts in batches of 40 with the usual sorting, and sends ONE summary message to
-the profile's Telegram with the ads at or above the minimum score (also shown on the page).
-The ads sorted there are not sent again by the daily run. One cold start at a time, never at the
-same time as a daily run (`python -m jobalerts.coldstart gather|sort`, state in
-`data/coldstart.json`).
+**Cold start (admin).** *Cold start* page, for the selected profile (e.g. a new profile or a new
+area), one platform at a time: choose a period (7, 14 or 30 days), a minimum score, optionally
+an extra instruction for the AI, then:
+- **Count NAV ads**: NAV is read again from its feed for that profile's area, whatever is stored;
+- **Search Finn**: finn.no's job search, newest first, back to the period, about one request a
+  second with the contact email in the User-Agent (only with `FINN_FETCH_PAGES=true`: it needs
+  your own permission from Finn). Only the search cards are read at first (title, employer,
+  place, a one-line teaser); the AI pre-sorts them, and only the promising ones (score 3+) have
+  their full page read and are sorted again.
+LinkedIn cannot be searched (its terms). Counting changes nothing for the profile. **Sort them and
+send the summary** shows first an estimate (ads, AI calls, pages read, minutes), then sorts with
+the usual sorting and sends ONE summary message to the profile's Telegram with the ads at or
+above the minimum score (also shown on the page). The ads sorted there are not sent again by the
+daily run. One cold start at a time, never at the same time as a daily run
+(`python -m jobalerts.coldstart gather|sort`, state in `data/coldstart.json`).
 
 ## How a run works
 
