@@ -15,7 +15,7 @@ from . import config, profiles
 
 PATH = config.ROOT / "users.json"
 ADMIN = "admin"
-MIN_PASSWORD = 12
+MIN_PASSWORD = 6  # user accounts; the admin password (dashboard.MIN_PASSWORD) stays at 12
 USERNAME = re.compile(r"[a-z0-9][a-z0-9._-]{1,29}")
 
 

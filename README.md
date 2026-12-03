@@ -235,7 +235,7 @@ page (**Save and test**). Only an empty request is sent.
 
 **Users.** From the phone, the dashboard password belongs to the **admin** (username `admin`);
 on the computer itself the dashboard is always the admin's. The **Users** page creates accounts
-(username and a starting password of 12+ characters, kept in `users.json`, git-ignored) and gives
+(username and a starting password of 6+ characters, kept in `users.json`, git-ignored) and gives
 each one alerts (profiles). A user sees only those profiles and changes only what concerns them:
 preferences, profile text, CV, area, scores, Telegram language, message time, a full run of their
 own profile, their history, and their password (*My account*). A password set by the admin (new account or

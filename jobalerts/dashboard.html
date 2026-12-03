@@ -640,7 +640,7 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <h3>New user</h3>
     <div class="grid2">
       <div><label for="newUserName">Username <span class="hint">letters, digits, dot, dash</span></label><input type="text" id="newUserName" autocomplete="off" autocapitalize="none"></div>
-      <div><label for="newUserPw">Starting password <span class="hint">at least 12 characters; they can change it</span></label><input type="password" id="newUserPw" autocomplete="new-password"></div>
+      <div><label for="newUserPw">Starting password <span class="hint">at least 6 characters; they can change it</span></label><input type="password" id="newUserPw" autocomplete="new-password"></div>
     </div>
     <label>Alerts</label>
     <div class="muni notr" id="newUserProfiles"></div>
@@ -706,7 +706,7 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 0; font-weig
     <h3>Change my password</h3>
     <label for="myPwOld">Current password</label><input type="password" id="myPwOld" autocomplete="current-password">
     <div class="grid2">
-      <div><label for="myPwNew">New password <span class="hint">at least 12 characters</span></label><input type="password" id="myPwNew" autocomplete="new-password"></div>
+      <div><label for="myPwNew">New password <span class="hint">at least 6 characters</span></label><input type="password" id="myPwNew" autocomplete="new-password"></div>
       <div><label for="myPwNew2">Repeat the new password</label><input type="password" id="myPwNew2" autocomplete="new-password"></div>
     </div>
     <div class="row"><button class="primary" onclick="changeMyPassword()">Change</button></div>
@@ -1592,7 +1592,7 @@ async function saveUserAlerts(id) {
   catch (e) { msg("usersMsg", "bad", e.message); }
 }
 async function resetUserPassword(id, name) {
-  const pw = prompt(tr("New password for {name} (at least 12 characters):", { name }));
+  const pw = prompt(tr("New password for {name} (at least 6 characters):", { name }));
   if (!pw) return;
   try { await api("/api/users/update", { id, password: pw }); msg("usersMsg", "ok", tr("Password changed: {name} is logged out everywhere and chooses a new one at next login.", { name })); }
   catch (e) { msg("usersMsg", "bad", e.message); }

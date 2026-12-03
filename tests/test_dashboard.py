@@ -652,3 +652,10 @@ def test_bot_actions_are_the_admins_and_user_bots_stay_with_their_user(two_alert
     assert profiles.get("p1").bot == "b1"
     ov = {b["id"]: b for b in c.get("/api/bots/overview", base_url=BASE, headers=H).get_json()["bots"]}
     assert ov[mine]["owner_profiles"] == ["p2"] and ov["b1"]["owner_profiles"] == []
+
+
+def test_user_password_needs_6_characters_admin_keeps_12():
+    assert users._password("abc123")  # 6 is enough for a user account
+    with pytest.raises(ValueError, match="6 characters"):
+        users._password("abc12")
+    assert dashboard.MIN_PASSWORD == 12  # the admin password unlocks everything
