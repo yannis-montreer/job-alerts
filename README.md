@@ -99,12 +99,14 @@ key requirements, gaps to prepare for, points to highlight, and a draft cover le
 adapt. It is one extra AI call per kept ad, written only from the ad and your profile.
 
 **Apply on the employer's own site.** Some apply links go through a platform that asks for your
-email and CV before sending you on to the employer (e.g. The Hub). Every offer has a *Find it on the
-company's site* link (a web search; the tool fetches nothing). After a Keep, when the apply link is on
-one of the platforms listed in *Sources → Apply links* (`MIDDLEMAN_SITES`, a default list when
-empty), one more AI call with web search looks for the same job on the employer's own careers page,
-and the kit links to it when the page shows the same job. LinkedIn, Finn and NAV links are never
-replaced (easy apply), and the AI is not allowed to open linkedin.com or finn.no pages.
+email and CV before sending you on to the employer (e.g. The Hub). Every offer except Finn's (whose
+ad is read in full) has a *Find it on the company's site* link (a web search; the tool fetches
+nothing). After a Keep only, when the apply link is on one of the platforms listed in *Sources →
+Apply links* (`MIDDLEMAN_SITES`, a default list when empty), or a LinkedIn or Finn ad has no link to
+the employer's site, one more AI call with web search looks for the same job on the employer's own
+careers page, and the kit links to it when the page shows the same job. The LinkedIn, Finn or NAV
+link always stays in the kit (easy apply), and the AI is not allowed to open linkedin.com or finn.no
+pages.
 
 **CV and cover letter as PDFs.** Upload the CV of each profile in the dashboard (*Profile & area →
 CV*, PDF or Word). The tool reads its facts once and, for a PDF, has the AI copy its layout (colours,

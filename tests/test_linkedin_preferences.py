@@ -298,4 +298,9 @@ def test_linkedin_ads_get_the_company_site_or_a_lookup():
                                       summary="s", description="Full text"))
     assert "careers.pexip.example" in text and "google.com" not in text
     finn_ad = dict(url="https://www.finn.no/job/1", application_url=None, employer="X", title="Y")
-    assert not applylink.needs_lookup(finn_ad)  # Finn: easy apply, unchanged
+    assert applylink.needs_lookup(finn_ad)  # Finn: looked up after a Keep too
+    text = telegram.format_offer(dict(finn_ad, municipal="OSLO", score=4, norwegian_required=0, source="finn",
+                                      summary="s", description="Full text"))
+    assert "google.com" not in text and "finn.no/job/1" in text  # no search link on a Finn alert
+    nav_ad = dict(url="https://arbeidsplassen.nav.no/stillinger/stilling/1", application_url=None, employer="X", title="Y")
+    assert not applylink.needs_lookup(nav_ad)

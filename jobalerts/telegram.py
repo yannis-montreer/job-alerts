@@ -94,7 +94,7 @@ def format_offer(ad) -> str:
               f'<a href="{e(ad["url"] or "", quote=True)}">{e(t("see_ad"))}</a>']
     if applylink.company_link(ad):
         lines[-1] += f' · <a href="{e(applylink.company_link(ad), quote=True)}">{e(t("company_site"))}</a>'
-    elif ad["employer"]:
+    elif ad["employer"] and ad["source"] != "finn":  # Finn: the full ad is on Finn
         lines[-1] += f' · <a href="{e(applylink.search_url(ad), quote=True)}">{e(t("search_company"))}</a>'
     return "\n".join(lines)
 

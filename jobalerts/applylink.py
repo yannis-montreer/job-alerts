@@ -2,12 +2,14 @@
 
 Some apply links go through a platform that asks for your email and CV and only then sends you
 to the employer's real application page (e.g. The Hub). So:
-- every offer and kit gets a second link: a web search for the job on the employer's own site;
-- after a Keep, when the apply link is on a middleman site, one AI call with web search looks for
-  the same job on the employer's careers page. Its link is used only when the page shows the same
-  job; otherwise the original link and the search link stay.
-"Easy apply" platforms (LinkedIn, Finn, NAV's arbeidsplassen) are never replaced: applying there
-takes one click. linkedin.com and finn.no pages are never fetched.
+- every offer (except Finn's, whose ad is read in full) and every kit gets a second link: a web
+  search for the job on the employer's own site;
+- after a Keep (never before), when the apply link is on a middleman site, or a LinkedIn or Finn ad
+  has no link to the employer's site, one AI call with web search looks for the same job on the
+  employer's careers page. Its link is added only when the page shows the same job; otherwise the
+  original link and the search link stay.
+The easy-apply link (LinkedIn, Finn, NAV's arbeidsplassen) is always kept next to it.
+linkedin.com and finn.no pages are never fetched by the lookup.
 """
 import logging
 import os
@@ -41,7 +43,7 @@ Jobbnorge, Varbi or Recman, hosted for that employer).
 Job title: {title}
 Employer: {employer}
 Place: {place}
-Current link (a middleman platform, not wanted): {link}
+Current link (a job board or middleman platform, not the employer's own site): {link}
 
 Rules:
 - Use web search, then open the page you find to check it.
@@ -98,10 +100,10 @@ def company_link(ad) -> str:
 
 
 def needs_lookup(ad) -> bool:
-    """After a Keep: look for the employer's own page when the link goes through a middleman, or
-    when a LinkedIn ad has no link to the employer's site."""
+    """After a Keep (never before): look for the employer's own page when the link goes through a
+    middleman, or when a LinkedIn or Finn ad has no link to the employer's site."""
     link = apply_link(ad)
-    return is_middleman(link) or (_on(host(link), ("linkedin.com",)) and not company_link(ad))
+    return is_middleman(link) or (_on(host(link), ("linkedin.com", "finn.no")) and not company_link(ad))
 
 
 def search_url(ad) -> str:

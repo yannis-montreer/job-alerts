@@ -737,8 +737,8 @@ a { color: var(--accent); }
 
   <div class="card adminonly">
     <h3>Apply links</h3>
-    <p>Some apply links go through a platform that asks for your email and CV before sending you to the employer (e.g. The Hub). Every offer gets a “Find it on the company's site” link. After a Keep, when the apply link is on one of the sites below, the AI looks for the same job on the employer's own careers page and the kit links to it when it finds it.</p>
-    <p class="hint">LinkedIn, Finn and NAV links are never replaced (easy apply), and their pages are never opened.</p>
+    <p>Some apply links go through a platform that asks for your email and CV before sending you to the employer (e.g. The Hub). Every offer except Finn's (read in full) gets a “Find it on the company's site” link. After a Keep only, when the apply link is on one of the sites below, or a LinkedIn or Finn ad has no link to the employer's site, the AI looks for the same job on the employer's own careers page and the kit links to it when it finds it.</p>
+    <p class="hint">The LinkedIn, Finn and NAV link always stays in the kit (easy apply), and the AI never opens linkedin.com or finn.no pages.</p>
     <label for="MIDDLEMAN_SITES">Platforms to avoid <span class="hint">comma-separated; empty = the default list</span></label>
     <input type="text" id="MIDDLEMAN_SITES" placeholder="thehub.io, getro.com, jobs.startuplab.no, glassdoor.com, indeed.com, karrierestart.no, jobbsafari.no, simplyhired.com, talent.com, jooble.org">
     <div class="row">
