@@ -777,5 +777,8 @@
   "LinkedIn through Apify needs your Apify API token": "LinkedIn via Apify demande votre jeton d'API Apify",
   "Copy to another bot": "Copie vers un autre bot",
   "Every ad sent to this profile is also sent to this bot, as a copy without buttons (to follow along). Keep and Reject stay in the profile's own chat.": "Chaque offre envoyée à ce profil part aussi vers ce bot, en copie sans boutons (pour suivre). Garder et Rejeter restent dans le chat du profil.",
-  "Copy to": "Copie vers"
+  "Copy to": "Copie vers",
+  "(main bot, with Keep / Reject: ticking a profile here moves it to this bot)": "(bot principal, avec Garder / Rejeter : cocher un profil ici le déplace sur ce bot)",
+  "Copies it gets": "Copies qu'il reçoit",
+  "(without buttons, the profile keeps its main bot)": "(sans boutons, le profil garde son bot principal)"
 }

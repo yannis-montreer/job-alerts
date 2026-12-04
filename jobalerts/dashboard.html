@@ -2006,8 +2006,10 @@ function botCard(b) {
       ${b.notices ? `<span class="badge keep">${tr("login notices")}</span>` : ""}
       <span class="hint"><span class="dot ${dot}" style="display:inline-block"></span> ${text}</span></h4>
     <div class="facts">${tr("Users")}: <span class="notr">${b.users.map(esc).join(", ") || tr("only you")}</span></div>
-    <div class="facts">${tr("Alerts it sends")}:</div>
+    <div class="facts">${tr("Alerts it sends")} <span class="hint">${tr("(main bot, with Keep / Reject: ticking a profile here moves it to this bot)")}</span>:</div>
     <div class="muni notr">${choices.map(p => `<label><input type="checkbox" data-assign="${esc(b.id)}" value="${esc(p.id)}" ${mine.has(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("") || `<span class="hint">${tr("none")}</span>`}</div>
+    <div class="facts">${tr("Copies it gets")} <span class="hint">${tr("(without buttons, the profile keeps its main bot)")}</span>:</div>
+    <div class="muni notr">${choices.map(p => `<label><input type="checkbox" data-copy="${esc(b.id)}" value="${esc(p.id)}" ${(b.copies || []).some(c => c.id === p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("") || `<span class="hint">${tr("none")}</span>`}</div>
     <div class="row">
       <button onclick="assignBot('${esc(b.id)}')">${tr("Save alerts")}</button>
       <button onclick="detectBot('${esc(b.id)}')">${tr("Link chat")}</button>
@@ -2034,7 +2036,8 @@ async function botAction(id, fn) {
 }
 async function assignBot(id) {
   const ids = [...document.querySelectorAll(`input[data-assign="${id}"]:checked`)].map(c => c.value);
-  await botAction(id, async () => { await api("/api/bots/assign", { id, profiles: ids }); await loadBots(); await loadSettings(); toast(tr("Saved.")); });
+  const copies = [...document.querySelectorAll(`input[data-copy="${id}"]:checked`)].map(c => c.value).filter(v => !ids.includes(v));
+  await botAction(id, async () => { await api("/api/bots/assign", { id, profiles: ids, copies }); await loadBots(); await loadSettings(); toast(tr("Saved.")); });
 }
 async function renameBot(id) {
   const name = prompt(tr("New name for this bot (for you):"), botById(id).name);

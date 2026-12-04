@@ -624,6 +624,14 @@ def test_adding_a_bot_never_touches_another(bots_admin, env_file):
     assert profiles.get("p2").bot == "b1"
     c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b1", "profiles": ["p1"]})
     assert profiles.get("p2").bot == ""
+    # a copy keeps the profile's main bot
+    c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b2", "profiles": ["p2"]})
+    c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b1", "profiles": ["p1"], "copies": ["p2"]})
+    assert (profiles.get("p2").bot, profiles.get("p2").copy_bot) == ("b2", "b1")
+    rows = {b["id"]: b for b in c.get("/api/bots/overview", base_url=BASE, headers=H).get_json()["bots"]}
+    assert [x["id"] for x in rows["b1"]["copies"]] == ["p2"]
+    c.post("/api/bots/assign", base_url=BASE, headers=H, json={"id": "b1", "profiles": ["p1"], "copies": []})
+    assert profiles.get("p2").copy_bot == ""
 
 
 def test_replacing_a_token_is_explicit_and_checked(bots_admin, env_file):

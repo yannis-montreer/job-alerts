@@ -1999,21 +1999,30 @@ def bots_update():
 
 @app.post("/api/bots/assign")
 def bots_assign():
-    """Which profiles this bot sends to (a profile has one bot: ticking it here moves it)."""
+    """Which profiles this bot sends to (a profile has one main bot: ticking it here moves it), and
+    which profiles it gets a copy of (without buttons)."""
     body = request.get_json(force=True) or {}
     data, bot = _admin_bot_by_id(str(body.get("id", "")))
     wanted = {str(x) for x in body.get("profiles") or []}
-    if wanted - {p.id for p in data["profiles"]}:
+    copies = None if body.get("copies") is None else {str(x) for x in body.get("copies") or []} - wanted
+    if (wanted | (copies or set())) - {p.id for p in data["profiles"]}:
         raise UserError("Unknown profile")
     if not bot.admin_owned:  # a user's bot only sends that user's alerts
         owner = users.get(bot.owner)
-        if wanted - set(owner.profile_ids() if owner else []):
+        if (wanted | (copies or set())) - set(owner.profile_ids() if owner else []):
             raise UserError("A user's bot can only send that user's alerts")
     for p in data["profiles"]:
         if p.id in wanted:
             p.bot = bot.id
+            if p.copy_bot == bot.id:
+                p.copy_bot = ""
         elif p.bot == bot.id:
             p.bot = ""
+        if copies is not None:
+            if p.id in copies:
+                p.copy_bot = bot.id
+            elif p.copy_bot == bot.id:
+                p.copy_bot = ""
     profiles.save(data)
     return jsonify(ok=True)
 
@@ -2137,6 +2146,7 @@ def bots_overview():
                 admin=b.admin_owned, token=bool(b.token), chat=bool(str(b.chat_id).strip()),
                 listening=listener.active(con, b.id), notices=bool(notices and notices.id == b.id),
                 profiles=[dict(id=p.id, name=p.name or p.id) for p in used_by],
+                copies=[dict(id=p.id, name=p.name or p.id) for p in profiles.all_profiles() if p.copy_bot == b.id],
                 users=sorted({u.username for u in all_users if ids & set(u.profile_ids())}),
                 owner_profiles=[] if b.admin_owned else (users.get(b.owner).profile_ids() if users.get(b.owner) else []),
             ))
