@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import subprocess
+import time
 from datetime import date, datetime, timedelta, timezone
 
 from dotenv import dotenv_values
@@ -26,6 +27,7 @@ TOKEN_KEY = "CLAUDE_CODE_OAUTH_TOKEN"
 CREATED_KEY = "CLAUDE_TOKEN_CREATED"
 TOKEN_DAYS = 365
 WARN_DAYS = (7, 3, 1)
+RECHECK_S = 90  # a failed login check is read again after this, before the admin is told
 AUTH_ERROR = re.compile(r"not logged in|/login|log ?in again|invalid api key|oauth|token (has )?expired|"
                         r"authentication|unauthori[sz]ed|\b401\b", re.I)
 
@@ -120,13 +122,21 @@ def notify_admin(con, key: str, text_key: str, **kw) -> bool:
     return True
 
 
-def check_expiry(con, st: dict | None = None):
-    """Warn the admin before the login or token expires, and when Claude is logged out."""
+def check_expiry(con, st: dict | None = None, recheck_s: float = RECHECK_S):
+    """Warn the admin before the login or token expires, and when Claude is logged out.
+    A status read here that says "logged out" is read again after `recheck_s` before the
+    alert: one `claude auth status` can fail while another claude command runs at that moment."""
     if config.AI_PROVIDER != "claude":
         return
+    own = st is None
     st = st or status()
     if not st.get("installed"):
         return
+    if not st.get("logged_in") and own:
+        log.warning("Claude login check: logged out (%s), checking again in %d s",
+                    str(st.get("error") or "loggedIn false")[:200], recheck_s)
+        time.sleep(recheck_s)
+        st = status()
     if not st.get("logged_in"):
         notify_admin(con, f"claude_out:{date.today()}", "claude_logged_out")
         return

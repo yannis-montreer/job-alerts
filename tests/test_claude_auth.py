@@ -93,3 +93,14 @@ def test_the_dashboard_dates_a_saved_token(tmp_path, monkeypatch):
     c.post("/api/settings", base_url="http://127.0.0.1:8765", headers=H, json={"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-abcdefghijklmnop"})
     text = env.read_text(encoding="utf-8")
     assert "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-abcdefghijklmnop" in text and f"CLAUDE_TOKEN_CREATED={date.today()}" in text
+
+
+def test_a_single_failed_login_check_is_read_again_before_the_alert(env_file, con, sent, monkeypatch):
+    answers = [dict(installed=True, logged_in=False, mode="login", error="busy"),
+               dict(installed=True, logged_in=True, mode="login", days_left=20)]
+    monkeypatch.setattr(claude_auth, "status", lambda exe=None: answers.pop(0))
+    claude_auth.check_expiry(con, recheck_s=0)
+    assert sent == [] and answers == []
+    answers[:] = [dict(installed=True, logged_in=False, mode="login")] * 2
+    claude_auth.check_expiry(con, recheck_s=0)
+    assert len(sent) == 1 and sent[0][1].startswith("❌")

@@ -19,6 +19,9 @@ log = logging.getLogger(__name__)
 WAIT_S = 50              # long-polling wait per request
 HEARTBEAT = "tg_listener_seen"
 ACTIVE_FOR = timedelta(seconds=WAIT_S + 70)
+DOWN_AFTER_S = 600       # a failed poll is an error (and counts for the admin's alert) only after this
+                         # long without a good one: Telegram or the network resets a long poll now and
+                         # then, and the next try a few seconds later works
 
 
 def active(con, bot_id: str = profiles.DEFAULT_BOT_ID) -> bool:
@@ -65,6 +68,7 @@ class Listener:
     def _poll_loop(self, bot_id: str):
         con = db.connect()
         delay = 5
+        last_ok = time.monotonic()
         try:
             while not self.stop.is_set():
                 bot = profiles.get_bot(bot_id)  # read each time: token or chat id may change
@@ -75,11 +79,13 @@ class Listener:
                     stats = telegram.collect_updates(con, wait=WAIT_S, bot=bot)
                     self.errors.pop(bot_id, None)
                     delay = 5
+                    last_ok = time.monotonic()
                     if stats.get("decisions"):
                         self.kits_due.set()
                 except Exception as e:
                     self.errors[bot_id] = safe(str(e)[:300])
-                    log.error("Telegram listener (bot %s): %s", bot_id, self.errors[bot_id])
+                    level = logging.ERROR if time.monotonic() - last_ok >= DOWN_AFTER_S else logging.WARNING
+                    log.log(level, "Telegram listener (bot %s): %s", bot_id, self.errors[bot_id])
                     self.stop.wait(delay)
                     delay = min(delay * 2, 300)
         finally:
