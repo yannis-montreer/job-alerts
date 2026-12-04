@@ -974,6 +974,7 @@ def overview():
     sched = {r["id"]: r for r in schedule_state(tasks)["profiles"]} if not tasks_error else {}
     env = env_values()
     finn_on = _flag(env, "SOURCE_FINN", True)
+    linkedin_on = _flag(env, "SOURCE_LINKEDIN", False)
     cold = {}
     for h in coldstart.history():
         cold.setdefault(h.get("profile"), h)
@@ -995,7 +996,10 @@ def overview():
                 id=p.id, name=p.name or p.id, candidate=p.candidate, issue=profiles.issue(p),
                 bot=dict(id=bot.id, name=bot.name or bot.id, ready=bool(bot.token and str(bot.chat_id).strip())) if bot else None,
                 profile_text=prof, cv=dict(uploaded=cv.get("uploaded"), facts=cv.get("facts")),
-                finn=dict(on=finn_on, subject=p.finn_subject, shared=finn_on and not p.finn_subject.strip() and len(all_p) > 1),
+                finn=dict(on=finn_on, subject=p.finn_subject, mode=profiles.alert_mode(p, "finn", all_p),
+                          shared=finn_on and profiles.alert_mode(p, "finn", all_p) == "all" and len(all_p) > 1),
+                linkedin=dict(on=linkedin_on, subject=p.linkedin_subject, mode=profiles.alert_mode(p, "linkedin", all_p),
+                              shared=linkedin_on and profiles.alert_mode(p, "linkedin", all_p) == "all" and len(all_p) > 1),
                 area=dict(municipalities=len(p.municipalities), counties=p.counties),
                 schedule=sched.get(p.id), week=week,
                 cold=dict(finished=c["finished"], n=len(c.get("results") or []),

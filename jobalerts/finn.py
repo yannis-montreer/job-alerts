@@ -67,7 +67,8 @@ def check_connection(days: int = 14, profile=None) -> dict:
     p = profile or profiles.current()
     box = p.finn_mailbox
     found = mail.alert_messages(ALERT_SENDER, box, mail.days_ago(days))
-    texts = [text for subject, text in found if p.wants_finn_email(subject)]
+    group = [x for x in profiles.all_profiles() if x.finn_mailbox == box] or [p]
+    texts = [text for subject, text in found if p in profiles.alert_readers(group, subject, "finn")]
     ads = [ad for text in texts for ad in parse_alert_text(text)]
     return dict(mailbox=box, days=days, emails=len(texts), other=len(found) - len(texts), ads=len(ads),
                 in_area=sum(in_target(ad["location"], p) for ad in ads), subject=p.finn_subject)
@@ -90,7 +91,7 @@ def fetch_new_ads(con, profile_list=None):
         done = []  # emails whose ads are all saved: these may go to the Trash
         for message in mail.alert_messages(ALERT_SENDER, box, mail.since_for(con, key, "finn_last_success")):
             subject, text = message
-            readers = [p for p in group if p.wants_finn_email(subject)]  # whose alert this is
+            readers = profiles.alert_readers(group, subject, "finn")  # whose alert this is
             if not readers:  # someone else's Finn alert: never moved
                 stats["other_alerts"] += 1
                 continue

@@ -490,9 +490,9 @@ a { color: var(--accent); }
   <div class="card adminonly">
     <h3>Alert emails of this profile</h3>
     <p class="hint">Which Finn and LinkedIn alert emails belong to this profile. With several profiles, give each one its own Finn alert, with its own name, and fill in the text of its LinkedIn alert: otherwise every profile reads every alert.</p>
-    <label for="FINN_SUBJECT">Name of this profile's Finn alert <span class="hint">only the emails whose subject contains this text, e.g. "Anna Kitchen / Waiter". Empty = every Finn alert.</span></label>
+    <label for="FINN_SUBJECT">Name of this profile's Finn alert <span class="hint">only the emails whose subject contains this text, e.g. "Anna Kitchen / Waiter". Empty = every Finn alert, or none once another profile reading the same mailbox has a name.</span></label>
     <input type="text" id="FINN_SUBJECT" maxlength="120">
-    <label for="LINKEDIN_SUBJECT">Text of this profile's LinkedIn alert <span class="hint">only the emails whose subject contains this text: LinkedIn puts the alert's search words in it, e.g. "brand Manager". Empty = every LinkedIn alert.</span></label>
+    <label for="LINKEDIN_SUBJECT">Text of this profile's LinkedIn alert <span class="hint">only the emails whose subject contains this text: LinkedIn puts the alert's search words in it, e.g. "brand Manager". Empty = every LinkedIn alert, or none once another profile reading the same mailbox has a text.</span></label>
     <input type="text" id="LINKEDIN_SUBJECT" maxlength="120">
     <div class="grid2">
       <div><label for="GMAIL_FINN_LABEL">Gmail label of its Finn alerts <span class="hint">optional; empty = INBOX</span></label><input type="text" id="GMAIL_FINN_LABEL"></div>
@@ -1844,7 +1844,11 @@ function profileChecks(p) {
   c.push(s && s.scheduled ? ["ok", tr("Schedule"), tr("Every day at {time}, next {next}", { time: esc(s.time), next: esc(s.next || "?") }), "schedule", esc(s.time)]
     : ["bad", tr("Schedule"), tr("No scheduled run"), "schedule"]);
   if (p.finn.on) c.push(p.finn.shared ? ["warn", tr("Finn alert"), tr("No alert name: this profile reads every Finn alert email"), "search"]
+    : p.finn.mode === "none" ? ["off", tr("Finn alert"), tr("No alert name: reads no Finn alert (other profiles have one)"), "search"]
     : ["ok", tr("Finn alert"), p.finn.subject ? esc(p.finn.subject) : tr("Every Finn alert (only profile)"), "search", p.finn.subject ? esc(p.finn.subject) : ""]);
+  if (p.linkedin && p.linkedin.on) c.push(p.linkedin.shared ? ["warn", tr("LinkedIn alert"), tr("No alert text: this profile reads every LinkedIn alert email"), "search"]
+    : p.linkedin.mode === "none" ? ["off", tr("LinkedIn alert"), tr("No alert text: reads no LinkedIn alert (other profiles have one)"), "search"]
+    : ["ok", tr("LinkedIn alert"), p.linkedin.subject ? esc(p.linkedin.subject) : tr("Every LinkedIn alert (only profile)"), "search", p.linkedin.subject ? esc(p.linkedin.subject) : ""]);
   c.push(p.cv.uploaded ? ["ok", tr("CV"), p.cv.facts ? tr("Uploaded and read") : tr("Uploaded, not read yet"), "search"]
     : ["off", tr("CV"), tr("None: the application kit has no CV facts"), "search"]);
   c.push(p.cold ? ["ok", tr("Cold start"), tr("{date}: {n} interesting ad(s)", { date: esc(p.cold.finished), n: p.cold.n }), "cold",

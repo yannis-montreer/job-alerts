@@ -84,7 +84,8 @@ def check_connection(days: int = 14, profile=None) -> dict:
     p = profile or profiles.current()
     box = p.linkedin_mailbox
     found = mail.alert_messages(ALERT_SENDER, box, mail.days_ago(days))
-    texts = [text for subject, text in found if p.wants_linkedin_email(subject)]
+    group = [x for x in profiles.all_profiles() if x.linkedin_mailbox == box] or [p]
+    texts = [text for subject, text in found if p in profiles.alert_readers(group, subject, "linkedin")]
     ads = [ad for text in texts for ad in parse_alert_text(text)]
     return dict(mailbox=box, days=days, emails=len(texts), other=len(found) - len(texts), ads=len(ads),
                 in_area=sum(in_target(clean_location(ad["location"]), p) for ad in ads), subject=p.linkedin_subject)
@@ -104,7 +105,7 @@ def fetch_new_ads(con, profile_list=None):
         done = []  # emails whose ads are all saved: these may go to the Trash
         for message in mail.alert_messages(ALERT_SENDER, box, mail.since_for(con, key, "linkedin_last_success")):
             subject, text = message
-            readers = [p for p in group if p.wants_linkedin_email(subject)]  # whose alert this is
+            readers = profiles.alert_readers(group, subject, "linkedin")  # whose alert this is
             if not readers:  # someone else's LinkedIn alert: never moved
                 stats["other_alerts"] += 1
                 continue

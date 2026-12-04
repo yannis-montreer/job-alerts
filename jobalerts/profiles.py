@@ -93,6 +93,12 @@ class Profile:
             return {c.upper() for c in self.counties}
         return set() if self.municipalities else {"OSLO", "AKERSHUS"}
 
+    def alert_text(self, source: str) -> str:
+        return (self.finn_subject if source == "finn" else self.linkedin_subject).strip()
+
+    def mailbox_of(self, source: str) -> str:
+        return self.finn_mailbox if source == "finn" else self.linkedin_mailbox
+
     @property
     def finn_mailbox(self) -> str:
         return self.finn_label.strip() or "INBOX"
@@ -165,6 +171,27 @@ def save(data: dict):
     tmp = PATH.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tmp.replace(PATH)
+
+
+def alert_readers(group, subject: str, source: str) -> list:
+    """The profiles of `group` (all reading one mailbox) whose Finn or LinkedIn alert this email is.
+    A profile without an alert text reads every alert only when no profile of that mailbox has one;
+    once one has, it reads none (it has no alert of its own there)."""
+    named = [p for p in group if p.alert_text(source)]
+    if not named:
+        return list(group)
+    want = Profile.wants_finn_email if source == "finn" else Profile.wants_linkedin_email
+    return [p for p in named if want(p, subject)]
+
+
+def alert_mode(p, source: str, profile_list=None) -> str:
+    """"own" (reads its own alert), "all" (no text, reads every alert of its mailbox) or "none"
+    (no text while another profile of its mailbox has one: reads no alert)."""
+    if p.alert_text(source):
+        return "own"
+    box = p.mailbox_of(source)
+    others = [x for x in (profile_list or all_profiles()) if x.id != p.id and x.mailbox_of(source) == box]
+    return "none" if any(x.alert_text(source) for x in others) else "all"
 
 
 def all_profiles() -> list[Profile]:

@@ -238,3 +238,18 @@ def test_chosen_municipalities_without_county_mean_those_only():
     assert p.target_municipalities == {"OSLO", "BÆRUM"} and p.target_counties == set()
     assert Profile(id="y", municipalities=["OSLO"], counties=["Akershus"]).target_counties == {"AKERSHUS"}
     assert Profile(id="z").target_counties == {"OSLO", "AKERSHUS"}
+
+
+def test_a_profile_without_an_alert_text_reads_none_once_another_has_one():
+    """Same mailbox: an alert text on one profile means the profiles without one read no alert."""
+    a = profiles.Profile(id="a", finn_subject="Alert A", linkedin_subject="")
+    b = profiles.Profile(id="b", finn_subject="", linkedin_subject="")
+    assert profiles.alert_readers([a, b], "Nye annonser: Alert A", "finn") == [a]
+    assert profiles.alert_readers([a, b], "Nye annonser: Alert C", "finn") == []
+    assert profiles.alert_readers([a, b], "any LinkedIn alert", "linkedin") == [a, b]  # no text anywhere: all read
+    assert profiles.alert_readers([b], "Nye annonser: x", "finn") == [b]  # only profile: every alert
+    group = [a, b]
+    assert profiles.alert_mode(a, "finn", group) == "own" and profiles.alert_mode(b, "finn", group) == "none"
+    assert profiles.alert_mode(b, "linkedin", group) == "all"
+    c = profiles.Profile(id="c", finn_label="other-box")
+    assert profiles.alert_mode(c, "finn", group + [c]) == "all"  # another mailbox: not affected
