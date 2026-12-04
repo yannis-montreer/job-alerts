@@ -122,6 +122,24 @@ def _mark_sent(con, p, uuids):
     con.commit()
 
 
+def copy_text(p, text: str) -> str:
+    return "📋 " + html.escape(t("copy_of", name=p.name or p.id)) + "\n\n" + text
+
+
+def send_copy(p, text: str) -> bool:
+    """A copy of one send on the profile's copy bot, without buttons. Never stops the real send."""
+    cb = profiles.get_bot(p.copy_bot) if p.copy_bot else None
+    if not cb or cb.id == p.bot:
+        return False
+    try:
+        api("sendMessage", bot=cb, chat_id=chat_id(cb), text=copy_text(p, text), parse_mode="HTML",
+            link_preview_options={"is_disabled": True})
+        return True
+    except Exception as e:
+        log.warning("Telegram copy (%s → %s): %s", p.name or p.id, cb.name or cb.id, str(e)[:200])
+        return False
+
+
 def send_offers(con) -> int:
     """Send the current profile's pending ads with its bot. Returns how many were sent."""
     p = profiles.current()
@@ -136,6 +154,7 @@ def send_offers(con) -> int:
         con.execute("INSERT OR REPLACE INTO messages(bot_id, message_id, profile_id, uuid, sent_at) VALUES(?,?,?,?,?)",
                     (bot.id, msg["message_id"], p.id, ad["uuid"], db.now_iso()))
         _mark_sent(con, p, [ad["uuid"]])  # commit after each send: never send twice
+        send_copy(p, format_offer(ad))
         sent += 1
     # The digest: one short list, split only if it exceeds Telegram's 4096-character limit.
     chunk, chunk_ads = [t("digest_title", n=len(digest))], []
@@ -158,6 +177,7 @@ def _send_digest(con, lines, ads) -> int:
     api("sendMessage", bot=bot, chat_id=chat_id(bot), text="\n".join(lines), parse_mode="HTML",
         link_preview_options={"is_disabled": True})
     _mark_sent(con, p, [a["uuid"] for a in ads])
+    send_copy(p, "\n".join(lines))
     return len(ads)
 
 

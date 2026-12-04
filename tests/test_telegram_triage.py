@@ -63,6 +63,34 @@ def test_send_offers_flag_mode_keeps_norwegian(con, monkeypatch):
     assert "Norwegian required" in sent[0]["text"]
 
 
+def test_send_offers_copies_to_the_copy_bot_without_buttons(con, monkeypatch):
+    from jobalerts import profiles
+    for uuid, score in (("a", 5), ("c", 3)):
+        _sorted_ad(con, uuid, score)
+    main = profiles.Bot(id="b3", name="Main", chat_id="3")
+    admin = profiles.Bot(id="b1", name="Admin", chat_id="1")
+    p = profiles.Profile(id="p1", name="Sales", bot="b3", copy_bot="b1")
+    monkeypatch.setattr(profiles, "current", lambda: p)
+    monkeypatch.setattr(profiles, "bot_of", lambda _p: main)
+    monkeypatch.setattr(profiles, "get_bot", lambda bid: {"b1": admin, "b3": main}.get(bid))
+    sent = []
+
+    def fake_api(method, bot=None, **params):
+        if bot.id == "b1" and len(sent) == 1:
+            sent.append((bot.id, params))
+            raise RuntimeError("copy bot down")  # a failed copy never stops the real sends
+        sent.append((bot.id, params))
+        return {"message_id": len(sent)}
+
+    monkeypatch.setattr(telegram, "api", fake_api)
+    assert telegram.send_offers(con) == 2
+    assert [b for b, _ in sent] == ["b3", "b1", "b3", "b1"]
+    copies = [prm for b, prm in sent if b == "b1"]
+    assert all("reply_markup" not in c and c["text"].startswith("📋 Copy of Sales") for c in copies)
+    assert "Job c" in copies[1]["text"]
+    assert con.execute("SELECT count(*) FROM messages WHERE bot_id='b1'").fetchone()[0] == 0  # copies are not tracked
+
+
 def test_collect_updates_stores_clicks_and_replies(con, monkeypatch):
     add_ad(con, "u1")
     con.execute("INSERT INTO messages(bot_id, message_id, profile_id, uuid, sent_at) VALUES('b1', 7, 'p1', 'u1', 'x')")

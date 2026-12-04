@@ -774,5 +774,8 @@
   "LinkedIn allowed me to use Apify: read the profiles' LinkedIn searches": "LinkedIn m'a autorisé à utiliser Apify : lire les recherches LinkedIn des profils",
   "Apify API token": "Jeton d'API Apify",
   "Paste the address of a LinkedIn job search (https://www.linkedin.com/jobs/search/?...)": "Collez l'adresse d'une recherche d'emploi LinkedIn (https://www.linkedin.com/jobs/search/?...)",
-  "LinkedIn through Apify needs your Apify API token": "LinkedIn via Apify demande votre jeton d'API Apify"
+  "LinkedIn through Apify needs your Apify API token": "LinkedIn via Apify demande votre jeton d'API Apify",
+  "Copy to another bot": "Copie vers un autre bot",
+  "Every ad sent to this profile is also sent to this bot, as a copy without buttons (to follow along). Keep and Reject stay in the profile's own chat.": "Chaque offre envoyée à ce profil part aussi vers ce bot, en copie sans boutons (pour suivre). Garder et Rejeter restent dans le chat du profil.",
+  "Copy to": "Copie vers"
 }

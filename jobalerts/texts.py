@@ -10,6 +10,7 @@ TEXTS = {
         "norwegian": "🇳🇴 <b>Norwegian required</b>",
         "limited": "ℹ️ {source}: limited preview (no description), open the link",
         "see_ad": "View the ad",
+        "copy_of": "Copy of {name}",
         "digest_title": "📋 <b>Also possible today ({n})</b>, weaker matches, no buttons:",
         "none_today": "No new relevant ads today ({n} ad(s) analysed).",
         "coldstart_title": "🔭 <b>Cold start {source}: {n} interesting ad(s)</b> still open from the last {days} days. "
@@ -54,6 +55,7 @@ TEXTS = {
         "norwegian": "🇳🇴 <b>Norvégien demandé</b>",
         "limited": "ℹ️ {source} : aperçu limité (pas de description), ouvre le lien",
         "see_ad": "Voir l'offre",
+        "copy_of": "Copie de {name}",
         "digest_title": "📋 <b>Aussi possible aujourd'hui ({n})</b>, correspondances plus faibles, sans boutons :",
         "none_today": "Aucune nouvelle offre pertinente aujourd'hui ({n} annonce(s) analysée(s)).",
         "coldstart_title": "🔭 <b>Démarrage à froid {source} : {n} offre(s) intéressante(s)</b> encore ouvertes, des {days} derniers jours. "

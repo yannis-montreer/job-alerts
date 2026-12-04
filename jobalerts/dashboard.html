@@ -535,6 +535,14 @@ a { color: var(--accent); }
     <div class="row"><button class="primary" onclick="saveFields(['BOT'], 'botMsg')">Use this bot</button></div>
     <div class="msg" id="botMsg"></div>
   </div>
+  <div class="card adminonly">
+    <h3>Copy to another bot</h3>
+    <p class="hint">Every ad sent to this profile is also sent to this bot, as a copy without buttons (to follow along). Keep and Reject stay in the profile's own chat.</p>
+    <label for="COPY_BOT">Copy to</label>
+    <select id="COPY_BOT"></select>
+    <div class="row"><button class="primary" onclick="saveFields(['COPY_BOT'], 'copyBotMsg')">Save</button></div>
+    <div class="msg" id="copyBotMsg"></div>
+  </div>
   <div class="card useronly">
     <h3>Bot of this profile</h3>
     <p id="botMine"></p>
@@ -1397,6 +1405,8 @@ async function loadSettings() {
     $("tgCard2").hidden = !bot || !!chat;
   }
   $("deleteProfileBtn").disabled = settings.profiles.length < 2;
+  $("COPY_BOT").innerHTML = `<option value="">${esc(tr("(none)"))}</option>` + settings.bots.filter(b => b.id !== settings.values.BOT).map(b =>
+    `<option value="${esc(b.id)}" ${b.id === settings.values.COPY_BOT ? "selected" : ""}>${esc(b.name || b.id)}${b.handle ? " (@" + esc(b.handle) + ")" : ""}</option>`).join("");
   $("BOT").innerHTML = `<option value="">${esc(tr("(none)"))}</option>` + settings.bots.map(b =>
     `<option value="${esc(b.id)}" ${b.id === settings.values.BOT ? "selected" : ""}>${esc(b.name || b.id)}${b.handle ? " (@" + esc(b.handle) + ")" : ""}${b.token_set ? "" : " " + esc(tr("(no token)"))}</option>`).join("");
   document.querySelectorAll(".ptag, .pbanner").forEach(el => el.remove());

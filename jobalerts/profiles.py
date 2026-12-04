@@ -64,6 +64,7 @@ class Profile:
     linkedin_search: str = ""   # its LinkedIn job search URL (the alert's search), read through Apify
     finn_subject: str = ""      # only the Finn alert emails whose subject contains this ("" = all)
     bot: str = DEFAULT_BOT_ID
+    copy_bot: str = ""         # another bot that gets a copy of every send, without buttons ("" = none)
     send_time: str = ""         # "HH:MM" the profile's ads are sent every day ("" = not set yet)
     profile_file: str = ""      # relative to the project folder
     preferences_file: str = ""
