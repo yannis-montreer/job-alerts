@@ -496,7 +496,9 @@ a { color: var(--accent); }
       <div><label for="GMAIL_FINN_LABEL">Gmail label of its Finn alerts <span class="hint">optional; empty = INBOX</span></label><input type="text" id="GMAIL_FINN_LABEL"></div>
       <div><label for="GMAIL_LINKEDIN_LABEL">Gmail label of its LinkedIn alerts <span class="hint">optional; empty = INBOX</span></label><input type="text" id="GMAIL_LINKEDIN_LABEL"></div>
     </div>
-    <div class="row"><button class="primary" onclick="saveFields(['FINN_SUBJECT','GMAIL_FINN_LABEL','GMAIL_LINKEDIN_LABEL'], 'alertMailMsg')">Save</button></div>
+    <label for="LINKEDIN_SEARCH">Its LinkedIn job search <span class="hint">only with LinkedIn through Apify (Sources page): on linkedin.com, run the search of its alert, then copy the address from the browser (https://www.linkedin.com/jobs/search/?...). Empty = none.</span></label>
+    <input type="text" id="LINKEDIN_SEARCH" autocomplete="off">
+    <div class="row"><button class="primary" onclick="saveFields(['FINN_SUBJECT','GMAIL_FINN_LABEL','GMAIL_LINKEDIN_LABEL','LINKEDIN_SEARCH'], 'alertMailMsg')">Save</button></div>
     <div class="msg" id="alertMailMsg"></div>
   </div>
   <div class="card">
@@ -715,6 +717,14 @@ a { color: var(--accent); }
       <button onclick="purgeLinkedIn()">Delete stored LinkedIn descriptions</button>
     </div>
     <div class="msg" id="liPagesMsg"></div>
+    <h3 style="margin-top:20px">LinkedIn through Apify <span class="hint">(only with LinkedIn's written permission)</span></h3>
+    <p>Turn this on <b>only if LinkedIn has allowed you in writing</b> to use the Apify actor "LinkedIn Jobs Scraper" (curious_coder) as your processor. Once a day, each profile's LinkedIn search (set on its Profile &amp; area page) is read for the last 24 hours, with the full ad text.</p>
+    <p class="hint">One batch a day (the first daily run), at most 100 ads a day for all profiles. Only title, company, place, link and description are kept. Apify charges your own account (about 1 USD for 1,000 ads).</p>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="LINKEDIN_APIFY"> LinkedIn allowed me to use Apify: read the profiles' LinkedIn searches</label>
+    <label for="APIFY_TOKEN">Apify API token <span class="hint" id="APIFY_TOKEN_state"></span></label>
+    <input type="password" id="APIFY_TOKEN" autocomplete="off" placeholder="leave empty to keep the current value">
+    <div class="row"><button class="primary" onclick="saveFields(['LINKEDIN_APIFY','APIFY_TOKEN'], 'apifyMsg')">Save</button></div>
+    <div class="msg" id="apifyMsg"></div>
   </div>
 
   <div class="card adminonly">
@@ -1353,6 +1363,7 @@ async function loadSettings() {
   const on = (k, dflt) => { const v = (settings.values[k] || "").toLowerCase(); return v ? ["1", "true", "yes", "on"].includes(v) : dflt; };
   $("FINN_FETCH_PAGES").checked = on("FINN_FETCH_PAGES", false);
   $("LINKEDIN_FETCH_PAGES").checked = on("LINKEDIN_FETCH_PAGES", false);
+  $("LINKEDIN_APIFY").checked = on("LINKEDIN_APIFY", false);
   $("SOURCE_NAV").checked = on("SOURCE_NAV", true);
   $("SOURCE_FINN").checked = on("SOURCE_FINN", true);
   $("SOURCE_LINKEDIN").checked = on("SOURCE_LINKEDIN", false);
@@ -1477,7 +1488,7 @@ async function saveFields(keys, msgId) {
   const btn = event.target;
   await busy(btn, async () => {
     try {
-      const body = {}; keys.forEach(k => body[k] = $(k).value);
+      const body = {}; keys.forEach(k => body[k] = $(k).type === "checkbox" ? ($(k).checked ? "true" : "false") : $(k).value);
       await api("/api/settings", body);
       await loadSettings();
       if (keys.includes("AI_PROVIDER")) refreshStatus();

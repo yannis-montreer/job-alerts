@@ -123,6 +123,12 @@ def run(collect_only: bool, profile_id: str | None = None) -> int:
         except Exception as e:
             source_errors.append((name, scrub(str(e))))
             logging.error("%s failed:\n%s", name, scrub(traceback.format_exc()))
+    if config.SOURCE_LINKEDIN and config.LINKEDIN_APIFY:  # LinkedIn searches through Apify, once a day
+        try:
+            linkedin.apify_batch(con)
+        except Exception as e:
+            source_errors.append(("LinkedIn (Apify)", scrub(str(e))))
+            logging.error("LinkedIn (Apify) failed:\n%s", scrub(traceback.format_exc()))
     if config.SOURCE_LINKEDIN and config.LINKEDIN_FETCH_PAGES:  # full text before sorting, once a day
         try:
             linkedin.fetch_pages(con)

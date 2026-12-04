@@ -61,6 +61,7 @@ class Profile:
     counties: list = field(default_factory=list)  # empty: none if municipalities are set, else Oslo+Akershus
     finn_label: str = ""
     linkedin_label: str = ""
+    linkedin_search: str = ""   # its LinkedIn job search URL (the alert's search), read through Apify
     finn_subject: str = ""      # only the Finn alert emails whose subject contains this ("" = all)
     bot: str = DEFAULT_BOT_ID
     send_time: str = ""         # "HH:MM" the profile's ads are sent every day ("" = not set yet)

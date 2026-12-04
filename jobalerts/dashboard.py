@@ -60,18 +60,18 @@ MIN_PASSWORD = 12  # the dashboard may be public (Tailscale Funnel)
 PUBLIC_PATHS = {"/login", "/manifest.webmanifest", "/sw.js", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"}
 TAILSCALE = [shutil.which("tailscale") or r"C:\Program Files\Tailscale\tailscale.exe"]
 
-SECRET_KEYS = {"TELEGRAM_BOT_TOKEN", "GMAIL_APP_PASSWORD", "NAV_TOKEN", "GEMINI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"}
+SECRET_KEYS = {"TELEGRAM_BOT_TOKEN", "GMAIL_APP_PASSWORD", "NAV_TOKEN", "GEMINI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "APIFY_TOKEN"}
 PLAIN_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "TELEGRAM_CHAT_ID", "GMAIL_ADDRESS", "GMAIL_FINN_LABEL",
               "TARGET_MUNICIPALITIES", "TARGET_COUNTIES", "AI_PROVIDER", "GEMINI_MODEL",
-              "FINN_FETCH_PAGES", "FINN_CONTACT_EMAIL", "LINKEDIN_FETCH_PAGES", "LINKEDIN_CONTACT_EMAIL",
+              "FINN_FETCH_PAGES", "FINN_CONTACT_EMAIL", "LINKEDIN_FETCH_PAGES", "LINKEDIN_CONTACT_EMAIL", "LINKEDIN_APIFY",
               "NORWEGIAN_REQUIRED", "MESSAGE_MIN_SCORE", "DIGEST_MIN_SCORE",
               "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "GMAIL_LINKEDIN_LABEL", "DASHBOARD_LANGUAGE",
               "FINN_TRASH_READ", "LINKEDIN_TRASH_READ",
               "MIDDLEMAN_SITES"}
 # Settings of the selected profile (profiles.json) or of its bot, not of .env.
 PROFILE_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "MESSAGE_MIN_SCORE", "DIGEST_MIN_SCORE", "NORWEGIAN_REQUIRED",
-                "GMAIL_FINN_LABEL", "FINN_SUBJECT", "GMAIL_LINKEDIN_LABEL", "TELEGRAM_CHAT_ID", "PROFILE_NAME", "BOT", "BOT_NAME"}
-BOOL_KEYS = {"FINN_FETCH_PAGES", "LINKEDIN_FETCH_PAGES", "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "FINN_TRASH_READ", "LINKEDIN_TRASH_READ"}
+                "GMAIL_FINN_LABEL", "FINN_SUBJECT", "GMAIL_LINKEDIN_LABEL", "LINKEDIN_SEARCH", "TELEGRAM_CHAT_ID", "PROFILE_NAME", "BOT", "BOT_NAME"}
+BOOL_KEYS = {"FINN_FETCH_PAGES", "LINKEDIN_FETCH_PAGES", "LINKEDIN_APIFY", "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "FINN_TRASH_READ", "LINKEDIN_TRASH_READ"}
 AREA_GROUPS = {
     "Oslo": ["OSLO"],
     "Akershus": sorted(config.AKERSHUS),
@@ -631,6 +631,7 @@ def get_settings():
     values.update(CANDIDATE_NAME=p.candidate, LANGUAGE=p.language, MESSAGE_MIN_SCORE=str(p.message_min),
                   DIGEST_MIN_SCORE=str(p.digest_min), NORWEGIAN_REQUIRED=p.norwegian,
                   GMAIL_FINN_LABEL=p.finn_label, FINN_SUBJECT=p.finn_subject, GMAIL_LINKEDIN_LABEL=p.linkedin_label,
+                  LINKEDIN_SEARCH=p.linkedin_search,
                   TELEGRAM_CHAT_ID=bot.chat_id if bot else "", PROFILE_NAME=p.name, BOT=p.bot,
                   BOT_NAME=bot.name if bot else "")
     secrets_set = {k: bool(env.get(k)) for k in SECRET_KEYS}
@@ -731,6 +732,12 @@ def save_settings():
         email = updates.get("FINN_CONTACT_EMAIL", env_values().get("FINN_CONTACT_EMAIL", ""))
         if not email:
             raise UserError("Fetching Finn pages needs a contact email (Finn asks for it in the User-Agent)")
+    if "LINKEDIN_SEARCH" in updates:
+        updates["LINKEDIN_SEARCH"] = updates["LINKEDIN_SEARCH"].strip()
+        if updates["LINKEDIN_SEARCH"] and not linkedin.valid_search_url(updates["LINKEDIN_SEARCH"]):
+            raise UserError("Paste the address of a LinkedIn job search (https://www.linkedin.com/jobs/search/?...)")
+    if updates.get("LINKEDIN_APIFY") == "true" and not (updates.get("APIFY_TOKEN") or env_values().get("APIFY_TOKEN")):
+        raise UserError("LinkedIn through Apify needs your Apify API token")
     if updates.get("LINKEDIN_CONTACT_EMAIL") and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", updates["LINKEDIN_CONTACT_EMAIL"]):
         raise UserError("The LinkedIn contact email looks wrong")
     if updates.get("LINKEDIN_FETCH_PAGES") == "true":
@@ -786,7 +793,8 @@ def save_profile_settings(changes: dict, token: str | None, area) -> list:
             raise UserError("Another profile already has this name")
         p.name = name
     fields = dict(CANDIDATE_NAME="candidate", LANGUAGE="language", NORWEGIAN_REQUIRED="norwegian",
-                  GMAIL_FINN_LABEL="finn_label", FINN_SUBJECT="finn_subject", GMAIL_LINKEDIN_LABEL="linkedin_label")
+                  GMAIL_FINN_LABEL="finn_label", FINN_SUBJECT="finn_subject", GMAIL_LINKEDIN_LABEL="linkedin_label",
+                  LINKEDIN_SEARCH="linkedin_search")
     for key, attr in fields.items():
         if key in changes:
             setattr(p, attr, changes.pop(key))

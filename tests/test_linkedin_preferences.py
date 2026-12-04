@@ -143,9 +143,74 @@ def _li_ads(con, ids, **kw):
                description=linkedin.LIMITED_INFO, **kw)
 
 
-def test_linkedin_pages_off_by_default(con):
-    assert config.LINKEDIN_FETCH_PAGES is False
-    assert linkedin.fetch_pages(con) is None
+def test_linkedin_pages_off_by_default(con, monkeypatch):
+    monkeypatch.delenv("LINKEDIN_FETCH_PAGES", raising=False)
+    monkeypatch.delenv("LINKEDIN_APIFY", raising=False)
+    assert config._env_bool("LINKEDIN_FETCH_PAGES", False) is False
+    assert config._env_bool("LINKEDIN_APIFY", False) is False
+    monkeypatch.setattr(config, "LINKEDIN_FETCH_PAGES", False)
+    monkeypatch.setattr(config, "LINKEDIN_APIFY", False)
+    assert linkedin.fetch_pages(con) is None and linkedin.apify_batch(con) is None
+
+
+# ---------- LinkedIn searches through Apify ----------
+
+SEARCH = "https://www.linkedin.com/jobs/search/?keywords=%22brand%20manager%22&geoId=90010130&f_TPR=r604800&start=25"
+
+
+def test_search_url_check_and_last_day():
+    assert linkedin.valid_search_url(SEARCH)
+    assert not linkedin.valid_search_url("https://www.linkedin.com/in/someone/")
+    assert not linkedin.valid_search_url("https://evil.example/jobs/search/?x")
+    url = linkedin.last_day(SEARCH)
+    assert "f_TPR=r86400" in url and "r604800" not in url and "start=" not in url and "geoId=90010130" in url
+
+
+@pytest.fixture
+def apify(monkeypatch, con):
+    from jobalerts import profiles
+    monkeypatch.setattr(config, "LINKEDIN_APIFY", True)
+    monkeypatch.setattr(config, "APIFY_TOKEN", "apify_api_test")
+    calls = []
+
+    def post(url, timeout, headers, json):
+        calls.append(dict(url=url, headers=headers, body=json))
+        n = json["limitPerSource"]
+        items = [dict(id=str(5000 + i), link=f"https://www.linkedin.com/jobs/view/{5000 + i}/", title=f"Brand Manager {i}",
+                      companyName="Nordic Goods", location="Oslo, Oslo, Norway", descriptionText=f"Full text of ad {i}. " * 5,
+                      jobPosterName="Some Person") for i in range(n + 3)]  # the actor returns more than asked
+        items.append(dict(id="7777", title="Far away", companyName="X", location="Bergen, Vestland, Norway", descriptionText="t"))
+        return type("R", (), {"status_code": 201, "text": "", "json": lambda self: items})()
+    monkeypatch.setattr(linkedin.requests, "post", post)
+    people = [profiles.Profile(id="p1", municipalities=["OSLO"], linkedin_search=SEARCH),
+              profiles.Profile(id="p2", municipalities=["OSLO"], linkedin_search=SEARCH.replace("brand", "sales")),
+              profiles.Profile(id="p3", municipalities=["OSLO"])]  # no search: not read
+    return calls, people
+
+
+def test_apify_batch_once_a_day_capped_and_token_in_header(con, apify):
+    calls, people = apify
+    # an ad already known from an alert email gets its full text
+    add_ad(con, "linkedin:5000", source="linkedin", description=linkedin.LIMITED_INFO, profile="p1")
+    stats = linkedin.apify_batch(con, today="2026-12-04", profile_list=people)
+    assert len(calls) == 2  # p3 has no search
+    assert [c["body"]["limitPerSource"] for c in calls] == [50, 50]  # 100 a day, shared
+    assert all("token" not in c["url"] and c["headers"]["Authorization"] == "Bearer apify_api_test" for c in calls)
+    assert all("f_TPR=r86400" in c["body"]["urls"][0] for c in calls)
+    assert stats["ads_today"] == 100  # extra items ignored
+    desc = con.execute("SELECT description FROM ads WHERE uuid='linkedin:5000'").fetchone()[0]
+    assert desc.startswith("Full text of ad 0")
+    assert con.execute("SELECT count(*) FROM ads WHERE uuid='linkedin:7777'").fetchone()[0] == 0  # out of area
+    cols = [r[1] for r in con.execute("PRAGMA table_info(ads)")]
+    assert not any("Some Person" in str(v) for r in con.execute("SELECT * FROM ads") for v in r)  # no poster names
+    assert linkedin.apify_batch(con, today="2026-12-04", profile_list=people) == dict(batch="already done today")
+    assert len(calls) == 2 and cols
+
+
+def test_apify_batch_respects_a_small_test_limit(con, apify):
+    calls, people = apify
+    stats = linkedin.apify_batch(con, today="2026-12-05", profile_list=people[:1], limit=5)
+    assert calls[0]["body"]["limitPerSource"] == 5 and stats["ads_today"] == 5
 
 
 def test_linkedin_pages_read_once_a_day_slowly_and_identified(con, monkeypatch, li_on):

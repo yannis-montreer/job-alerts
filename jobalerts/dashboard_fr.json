@@ -764,5 +764,15 @@
   "Delete every stored LinkedIn ad description and summary? This cannot be undone.": "Supprimer toutes les descriptions et résumés d'offres LinkedIn enregistrés ? C'est définitif.",
   "Deleted for {n} LinkedIn ad(s).": "Supprimé pour {n} offre(s) LinkedIn.",
   "The LinkedIn contact email looks wrong": "L'e-mail de contact LinkedIn semble incorrect",
-  "Reading LinkedIn pages needs a contact email (sent in the User-Agent)": "Lire les pages LinkedIn demande un e-mail de contact (envoyé dans le User-Agent)"
+  "Reading LinkedIn pages needs a contact email (sent in the User-Agent)": "Lire les pages LinkedIn demande un e-mail de contact (envoyé dans le User-Agent)",
+  "Its LinkedIn job search": "Sa recherche d'emploi LinkedIn",
+  "only with LinkedIn through Apify (Sources page): on linkedin.com, run the search of its alert, then copy the address from the browser (https://www.linkedin.com/jobs/search/?...). Empty = none.": "seulement avec LinkedIn via Apify (page Sources) : sur linkedin.com, lancez la recherche de son alerte, puis copiez l'adresse du navigateur (https://www.linkedin.com/jobs/search/?...). Vide = aucune.",
+  "LinkedIn through Apify": "LinkedIn via Apify",
+  "only if LinkedIn has allowed you in writing": "seulement si LinkedIn vous l'a autorisé par écrit",
+  "to use the Apify actor \"LinkedIn Jobs Scraper\" (curious_coder) as your processor. Once a day, each profile's LinkedIn search (set on its Profile & area page) is read for the last 24 hours, with the full ad text.": "à utiliser l'acteur Apify « LinkedIn Jobs Scraper » (curious_coder) pour votre compte. Une fois par jour, la recherche LinkedIn de chaque profil (sur sa page Profil et zone) est lue pour les dernières 24 heures, avec le texte complet des offres.",
+  "One batch a day (the first daily run), at most 100 ads a day for all profiles. Only title, company, place, link and description are kept. Apify charges your own account (about 1 USD for 1,000 ads).": "Un seul lot par jour (la première exécution du jour), au plus 100 offres par jour pour tous les profils. Seuls l'intitulé, l'entreprise, le lieu, le lien et la description sont gardés. Apify facture votre propre compte (environ 1 USD pour 1 000 offres).",
+  "LinkedIn allowed me to use Apify: read the profiles' LinkedIn searches": "LinkedIn m'a autorisé à utiliser Apify : lire les recherches LinkedIn des profils",
+  "Apify API token": "Jeton d'API Apify",
+  "Paste the address of a LinkedIn job search (https://www.linkedin.com/jobs/search/?...)": "Collez l'adresse d'une recherche d'emploi LinkedIn (https://www.linkedin.com/jobs/search/?...)",
+  "LinkedIn through Apify needs your Apify API token": "LinkedIn via Apify demande votre jeton d'API Apify"
 }

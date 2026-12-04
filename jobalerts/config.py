@@ -64,6 +64,14 @@ LINKEDIN_CONTACT_EMAIL = os.getenv("LINKEDIN_CONTACT_EMAIL", "").strip()  # User
 LINKEDIN_DELAY_S = 6               # between two page requests (never below 5 s)
 LINKEDIN_MAX_PAGES_PER_DAY = 100   # hard cap, counted per calendar day, whatever happens
 
+# LinkedIn search through Apify (actor curious_coder/linkedin-jobs-scraper): OFF by default. Only
+# with LinkedIn's written permission to use it as your processor. Each profile's LinkedIn search
+# (its alert's search URL), the last 24 hours, once a day, at most 100 ads a day in all.
+LINKEDIN_APIFY = _env_bool("LINKEDIN_APIFY", False)
+APIFY_TOKEN = os.getenv("APIFY_TOKEN", "").strip()
+APIFY_ACTOR = "curious_coder~linkedin-jobs-scraper"
+LINKEDIN_APIFY_MAX_PER_DAY = 100
+
 NAV_BASE = "https://pam-stilling-feed.nav.no"
 NAV_TOKEN = os.getenv("NAV_TOKEN", "").strip()
 

@@ -373,6 +373,19 @@ does not cover you. Once you have it in writing:
   job search ends: `.venv\Scripts\python.exe -m jobalerts.linkedin --purge` (or the dashboard button).
 - Follow the limits LinkedIn sets in its answer, and stop if they withdraw the permission.
 
+LinkedIn's bot protection may still refuse these requests (HTTP 429). **LinkedIn through Apify
+(only with your own written permission for it).** If LinkedIn allows you in writing to use the
+Apify actor "LinkedIn Jobs Scraper" (curious_coder) as your processor:
+- create an Apify account and copy its API token; set `LINKEDIN_APIFY=true` and `APIFY_TOKEN`
+  (or the LinkedIn section of the dashboard's Sources page; the token is kept in `.env`);
+- for each profile, run on linkedin.com the search of its alert, copy the address from the browser
+  (`https://www.linkedin.com/jobs/search/?...`) and paste it on the profile's *Profile & area* page;
+- once a day (the first daily run), each search is read for the last 24 hours, at most 100 ads a
+  day for all profiles together. Only title, company, place, link and description are kept (no
+  poster names). Ads already known from an alert email get their full text; the others are added
+  to the profile whose search found them, if they are in its area. Then the usual sorting;
+- Apify charges your account (about 1 USD for 1,000 ads at the time of writing).
+
 ### 7. Test it by hand
 ```powershell
 .venv\Scripts\python.exe -m jobalerts.run --console
