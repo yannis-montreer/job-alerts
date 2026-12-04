@@ -5,8 +5,8 @@ own profile with Claude or Gemini, and sends the relevant ones to you on Telegra
 **Reject** buttons. Your clicks and replies teach the sorting your preferences over time.
 
 - **Sources:** the public NAV / Arbeidsplassen feed (full ad text), and optionally Finn.no and
-  LinkedIn through your own alert emails (title, employer and location only; for Finn, the
-  full ad if Finn gave you written permission, see below). Each source can be switched off.
+  LinkedIn through your own alert emails (title, employer and location only; for Finn and
+  LinkedIn, the full ad if they gave you written permission, see below). Each source can be switched off.
 - **Same job on several sites:** when a job comes in from NAV and Finn (or LinkedIn) with the same
   title and employer within 60 days, each profile gets it once: the first one seen is kept.
 - **Preferences:** target roles ("main" or "also OK") and things to always reject, edited in
@@ -352,8 +352,26 @@ someone else does not cover you. Once you have it in writing:
 3. When the first alert has arrived, use **Check LinkedIn alerts** in the dashboard: it shows how
    many jobs it could read.
 
-Only emails from `jobalerts-noreply@linkedin.com` are read. **No linkedin.com page is ever
-downloaded** (LinkedIn's terms forbid scraping): LinkedIn ads arrive with a "limited preview" note.
+Only emails from `jobalerts-noreply@linkedin.com` are read. By default **no linkedin.com page is
+downloaded** (LinkedIn's terms forbid automated access without express permission): LinkedIn ads
+arrive with a "limited preview" note.
+
+**Reading the full LinkedIn ads (only with your own written permission).** LinkedIn may grant a
+limited, revocable permission (User Agreement, section 8.2) if you ask in writing: personal,
+non-commercial job search; only public job pages; a daily page limit; a User-Agent with your
+contact email; no member profiles, no login, no reselling. A permission given to someone else
+does not cover you. Once you have it in writing:
+- set `LINKEDIN_FETCH_PAGES=true` and `LINKEDIN_CONTACT_EMAIL=you@example.com` in `.env` (or tick
+  the box in the dashboard's LinkedIn section; empty contact = `FINN_CONTACT_EMAIL`);
+- the tool still starts from your alert emails: only the ads in a profile's area and not sorted
+  yet have their public page (`linkedin.com/jobs/view/<id>/`) read, once, before sorting. No
+  search, no member profile, no login;
+- one batch a day (the first daily run), at most 100 pages a day (a hard count), at least 5 s
+  apart (6 s by default), no redirects followed; a refusal from LinkedIn (403, 429, 999) stops
+  the batch. Ads not read keep the limited preview;
+- only the description is stored locally. Never share or republish it, and delete it when the
+  job search ends: `.venv\Scripts\python.exe -m jobalerts.linkedin --purge` (or the dashboard button).
+- Follow the limits LinkedIn sets in its answer, and stop if they withdraw the permission.
 
 ### 7. Test it by hand
 ```powershell

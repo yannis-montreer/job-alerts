@@ -56,6 +56,14 @@ FINN_DELAY_S = 5          # between two page requests (Finn asked for at least 2
 FINN_MAX_PAGES_PER_RUN = 30
 FINN_SEARCH_DELAY_S = 1  # cold start: between two finn.no requests (courtesy, so the bot protection does not block us)
 
+# LinkedIn ad pages: OFF by default. LinkedIn's terms forbid automated access without express
+# permission; turn this on only if LinkedIn gave YOU written permission (see README). Only the
+# ad pages linked from the alert emails are read: no search, no profiles, no login.
+LINKEDIN_FETCH_PAGES = _env_bool("LINKEDIN_FETCH_PAGES", False)
+LINKEDIN_CONTACT_EMAIL = os.getenv("LINKEDIN_CONTACT_EMAIL", "").strip()  # User-Agent contact (else FINN_CONTACT_EMAIL)
+LINKEDIN_DELAY_S = 6               # between two page requests (never below 5 s)
+LINKEDIN_MAX_PAGES_PER_DAY = 100   # hard cap, counted per calendar day, whatever happens
+
 NAV_BASE = "https://pam-stilling-feed.nav.no"
 NAV_TOKEN = os.getenv("NAV_TOKEN", "").strip()
 

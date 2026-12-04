@@ -696,7 +696,7 @@ a { color: var(--accent); }
       <li>Make sure LinkedIn sends them to the Gmail address above (LinkedIn settings, email address).</li>
       <li>When the first alert email has arrived, click <b>Check LinkedIn alerts</b>.</li>
     </ol>
-    <p class="hint">Only the alert emails are read: title, company and place. The tool never opens linkedin.com pages (LinkedIn's terms forbid scraping), so LinkedIn ads arrive with a "limited preview" note; open the link to read them.</p>
+    <p class="hint">Only the alert emails are read: title, company and place. Unless LinkedIn gave you written permission (below), the tool never opens linkedin.com pages (LinkedIn's terms forbid it), so LinkedIn ads arrive with a "limited preview" note; open the link to read them.</p>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="SOURCE_LINKEDIN"> Use LinkedIn alert emails</label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="LINKEDIN_TRASH_READ"> Move the LinkedIn alert emails to Gmail's Trash once read</label>
     <div class="row">
@@ -704,6 +704,17 @@ a { color: var(--accent); }
       <button onclick="testLinkedIn()">Check LinkedIn alerts</button>
     </div>
     <div class="msg" id="liMsg"></div>
+    <h3 style="margin-top:20px">Read the full LinkedIn ads <span class="hint">(only with LinkedIn's written permission)</span></h3>
+    <p>Turn this on <b>only if LinkedIn has given you written permission</b>. Then, for each ad of your alert emails that is in a profile's area and not sorted yet, its public page is read once, before sorting. No search, no member profile, no login.</p>
+    <p class="hint">One batch a day (the first daily run), at most 100 pages a day, at least 5 seconds apart, with your contact email in the request header. A refusal from LinkedIn stops the batch. Only the description is kept, on this computer: never share it, and delete it when the job search ends.</p>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="LINKEDIN_FETCH_PAGES"> LinkedIn gave me written permission: read the ad pages</label>
+    <label for="LINKEDIN_CONTACT_EMAIL">Contact email <span class="hint">sent to LinkedIn with each request; empty = the Finn contact email</span></label>
+    <input type="text" id="LINKEDIN_CONTACT_EMAIL" autocomplete="off">
+    <div class="row">
+      <button class="primary" onclick="saveLinkedInPages()">Save</button>
+      <button onclick="purgeLinkedIn()">Delete stored LinkedIn descriptions</button>
+    </div>
+    <div class="msg" id="liPagesMsg"></div>
   </div>
 
   <div class="card adminonly">
@@ -1341,6 +1352,7 @@ async function loadSettings() {
   for (const [k, v] of Object.entries(settings.values)) if ($(k) && $(k).type !== "checkbox" && !["AI_PROVIDER"].includes(k)) $(k).value = v;
   const on = (k, dflt) => { const v = (settings.values[k] || "").toLowerCase(); return v ? ["1", "true", "yes", "on"].includes(v) : dflt; };
   $("FINN_FETCH_PAGES").checked = on("FINN_FETCH_PAGES", false);
+  $("LINKEDIN_FETCH_PAGES").checked = on("LINKEDIN_FETCH_PAGES", false);
   $("SOURCE_NAV").checked = on("SOURCE_NAV", true);
   $("SOURCE_FINN").checked = on("SOURCE_FINN", true);
   $("SOURCE_LINKEDIN").checked = on("SOURCE_LINKEDIN", false);
@@ -1600,6 +1612,21 @@ async function saveFinnPages() {
       msg("finnPagesMsg", "ok", $("FINN_FETCH_PAGES").checked ? tr("Saved. New Finn ads will be read in full from the next morning run.") : tr("Saved. Finn pages are not downloaded."));
     } catch (e) { msg("finnPagesMsg", "bad", e.message); }
   });
+}
+async function saveLinkedInPages() {
+  const btn = event.target;
+  await busy(btn, async () => {
+    try {
+      await api("/api/settings", { LINKEDIN_FETCH_PAGES: $("LINKEDIN_FETCH_PAGES").checked ? "true" : "false", LINKEDIN_CONTACT_EMAIL: $("LINKEDIN_CONTACT_EMAIL").value });
+      await loadSettings();
+      msg("liPagesMsg", "ok", $("LINKEDIN_FETCH_PAGES").checked ? tr("Saved. New LinkedIn ads will be read in full from the next morning run.") : tr("Saved. LinkedIn pages are not read."));
+    } catch (e) { msg("liPagesMsg", "bad", e.message); }
+  });
+}
+async function purgeLinkedIn() {
+  if (!confirm(tr("Delete every stored LinkedIn ad description and summary? This cannot be undone."))) return;
+  try { const r = await api("/api/linkedin/purge", {}); msg("liPagesMsg", "ok", tr("Deleted for {n} LinkedIn ad(s).", { n: r.count })); }
+  catch (e) { msg("liPagesMsg", "bad", e.message); }
 }
 async function purgeFinn() {
   if (!confirm(tr("Delete every stored Finn ad description and summary? This cannot be undone."))) return;

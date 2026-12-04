@@ -1,14 +1,28 @@
 """LinkedIn via its job alert emails, read from Gmail over IMAP (SOURCE_LINKEDIN=true).
 
-Only the alert emails received in your own mailbox are read. No linkedin.com page is ever
-downloaded: LinkedIn's terms forbid scraping. Only title, company, location and link are known,
-so these ads are sorted on that and arrive with a "limited preview" note.
+Only the alert emails received in your own mailbox are read. By default no linkedin.com page is
+downloaded: LinkedIn's terms forbid automated access without express permission. Only title,
+company, location and link are known, so these ads are sorted on that and arrive with a
+"limited preview" note.
+
+With LINKEDIN_FETCH_PAGES=true (only if LinkedIn gave YOU written permission), the public page of
+each ad from the alert emails that is in a profile's area and not sorted yet is read once, before
+sorting: one batch a day (the first daily run), at most LINKEDIN_MAX_PAGES_PER_DAY pages a day,
+at least 5 seconds apart, with a User-Agent that names the tool and a contact email. No search,
+no member profile, no login. Only the description is kept, on this computer.
+
+Delete the stored LinkedIn descriptions when the job search ends:  python -m jobalerts.linkedin --purge
 
 The parser follows the usual plain-text layout of LinkedIn job alerts: for each job, a few lines
 (title, company, location, sometimes badges) and a link to linkedin.com/.../jobs/view/<id>.
 """
 import logging
 import re
+import sys
+import time
+from datetime import date
+
+import requests
 
 from . import config, db, mail, profiles
 from .mail import in_target
@@ -110,3 +124,121 @@ def fetch_new_ads(con, profile_list=None):
                 con, box, [getattr(t, "uid", "") for t in texts], "LinkedIn")
     log.info("LinkedIn: %s", stats)
     return new_ads, stats
+
+
+# ---------- ad pages (only with LinkedIn's written permission, LINKEDIN_FETCH_PAGES=true) ----------
+
+MIN_DELAY_S = 5
+BLOCKED = (403, 429, 999)  # LinkedIn says no: stop the batch at once
+
+
+def user_agent() -> str:
+    email = config.LINKEDIN_CONTACT_EMAIL or config.FINN_CONTACT_EMAIL
+    if not email:
+        raise RuntimeError("LINKEDIN_CONTACT_EMAIL is required to read LinkedIn pages (a contact in the User-Agent)")
+    return f"job-alerts/1.0 (personal job search tool; contact: {email})"
+
+
+def page_url(ad) -> str:
+    return f"https://www.linkedin.com/jobs/view/{ad['uuid'].removeprefix('linkedin:')}/"
+
+
+def extract_description(page_html: str) -> str | None:
+    """The ad text of a public LinkedIn job page: its schema.org JobPosting, else the description block."""
+    from . import finn
+    from .nav import html_to_text
+    text = finn.extract_description(page_html)
+    if text and re.search(r"</?[a-z][^>]*>", text, re.I):  # LinkedIn escapes the HTML inside its JSON-LD
+        text = html_to_text(text).strip()
+    if text:
+        return text
+    m = re.search(r'<div[^>]*class="[^"]*show-more-less-html__markup[^"]*"[^>]*>(.*?)</div>\s*(?:<button|</section>|</div>)',
+                  page_html, flags=re.S)
+    text = html_to_text(m.group(1)).strip() if m else ""
+    return text if len(text) > 50 else None
+
+
+def pending(con) -> list[dict]:
+    """LinkedIn ads from the alert emails, still without their text, that some profile has not sorted yet."""
+    rows = con.execute(
+        "SELECT * FROM ads a WHERE a.source='linkedin' AND a.description=? AND EXISTS "
+        "(SELECT 1 FROM matches m WHERE m.uuid=a.uuid AND m.triaged_at IS NULL) ORDER BY a.first_seen DESC",
+        (LIMITED_INFO,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def pages_used(con, day: str) -> int:
+    used_day, _, n = (db.get_meta(con, "linkedin_pages_day") or "").partition(" ")
+    return int(n) if used_day == day and n.isdigit() else 0
+
+
+def fetch_pages(con, delay: float | None = None, today: str | None = None) -> dict | None:
+    """Read the pages of the pending ads: one batch a day, capped, slow, identified."""
+    if not config.LINKEDIN_FETCH_PAGES:
+        return None
+    day = today or date.today().isoformat()
+    if db.get_meta(con, "linkedin_batch_day") == day:
+        return dict(batch="already done today")
+    ads = pending(con)
+    if not ads:
+        return dict(batch="nothing to read")
+    agent = user_agent()
+    db.set_meta(con, "linkedin_batch_day", day)  # one batch a day, even if this one stops half-way
+    delay = max(MIN_DELAY_S, config.LINKEDIN_DELAY_S if delay is None else delay)
+    cap = min(config.LINKEDIN_MAX_PAGES_PER_DAY, 100)
+    session = requests.Session()
+    session.headers.update({"User-Agent": agent, "Accept-Language": "en;q=0.9,nb;q=0.8"})
+    stats = dict(fetched=0, failed=0, skipped=0)
+    used = pages_used(con, day)
+    for i, ad in enumerate(ads):
+        if used >= cap:
+            stats["skipped"] = len(ads) - i
+            break
+        if i:
+            time.sleep(delay)
+        used += 1
+        db.set_meta(con, "linkedin_pages_day", f"{day} {used}")  # counted before asking
+        try:
+            r = session.get(page_url(ad), timeout=30, allow_redirects=False)  # a redirect would be a 2nd page
+        except requests.RequestException as e:
+            log.warning("LinkedIn page %s: %s", page_url(ad), e)
+            stats["failed"] += 1
+            continue
+        if r.status_code in BLOCKED:
+            log.warning("LinkedIn answered %s: batch stopped", r.status_code)
+            stats["blocked"] = r.status_code
+            stats["skipped"] = len(ads) - i - 1
+            break
+        text = extract_description(r.text) if r.status_code == 200 else None
+        if not text:
+            stats["failed"] += 1
+            continue
+        con.execute("UPDATE ads SET description=? WHERE uuid=?", (text, ad["uuid"]))
+        con.commit()
+        stats["fetched"] += 1
+    stats["pages_today"] = used
+    log.info("LinkedIn pages: %s", stats)
+    return stats
+
+
+def purge(con) -> int:
+    """Delete stored LinkedIn descriptions and summaries (to do when the job search ends)."""
+    cur = con.execute(
+        "UPDATE ads SET description=?, summary_fr=NULL WHERE source='linkedin' "
+        "AND (description IS NOT ? OR summary_fr IS NOT NULL)", (LIMITED_INFO, LIMITED_INFO))
+    con.execute("UPDATE matches SET summary=NULL WHERE uuid LIKE 'linkedin:%' AND summary IS NOT NULL")
+    con.commit()
+    return cur.rowcount
+
+
+def main() -> int:
+    if "--purge" in sys.argv:
+        n = purge(db.connect())
+        print(f"LinkedIn: descriptions and summaries deleted for {n} ad(s).")
+        return 0
+    print("Usage: python -m jobalerts.linkedin --purge")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

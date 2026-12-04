@@ -109,3 +109,94 @@ def test_preferences_reach_the_sorting_prompt(con, tmp_path, monkeypatch):
     prompt = triage.build_prompt(con, con.execute("SELECT * FROM ads").fetchall())
     assert prompt.index("# PROFILE") < prompt.index("# PREFERENCES") < prompt.index("# PAST DECISIONS")
     assert "Barista" in prompt
+
+
+# ---------- LinkedIn ad pages (only with LinkedIn's written permission) ----------
+
+LI_PAGE = ('<html><script type="application/ld+json">{"@context": "http://schema.org", "@type": "JobPosting", '
+           '"title": "Kokk", "description": "&lt;p&gt;Vi søker en kokk til kantinen vår i Oslo, 100 % fast stilling.&lt;/p&gt;"}'
+           '</script></html>')
+
+
+class LiSession:
+    def __init__(self, answers):
+        self.headers, self.calls, self.answers = {}, [], answers
+
+    def get(self, url, timeout, allow_redirects):
+        self.calls.append((url, allow_redirects))
+        status, page = self.answers.get(url.rstrip("/").rsplit("/", 1)[-1], (200, "<html>authwall</html>"))
+        return type("R", (), {"status_code": status, "text": page})()
+
+
+@pytest.fixture
+def li_on(monkeypatch):
+    monkeypatch.setattr(config, "LINKEDIN_FETCH_PAGES", True)
+    monkeypatch.setattr(config, "LINKEDIN_CONTACT_EMAIL", "me@example.org")
+    sleeps = []
+    monkeypatch.setattr(linkedin.time, "sleep", sleeps.append)
+    return sleeps
+
+
+def _li_ads(con, ids, **kw):
+    for i in ids:
+        add_ad(con, f"linkedin:{i}", source="linkedin", url=f"https://www.linkedin.com/jobs/view/{i}/",
+               description=linkedin.LIMITED_INFO, **kw)
+
+
+def test_linkedin_pages_off_by_default(con):
+    assert config.LINKEDIN_FETCH_PAGES is False
+    assert linkedin.fetch_pages(con) is None
+
+
+def test_linkedin_pages_read_once_a_day_slowly_and_identified(con, monkeypatch, li_on):
+    _li_ads(con, ["1", "2"])
+    add_ad(con, "linkedin:3", source="linkedin", description=linkedin.LIMITED_INFO, triaged_at="2026-12-01")  # sorted already
+    session = LiSession({"1": (200, LI_PAGE)})
+    monkeypatch.setattr(linkedin.requests, "Session", lambda: session)
+    stats = linkedin.fetch_pages(con, today="2026-12-04")
+    assert stats["fetched"] == 1 and stats["failed"] == 1 and stats["pages_today"] == 2
+    # only the ad pages of the alert emails, not sorted yet; no redirects followed
+    assert sorted(u for u, _ in session.calls) == ["https://www.linkedin.com/jobs/view/1/", "https://www.linkedin.com/jobs/view/2/"]
+    assert all(r is False for _, r in session.calls)
+    assert li_on == [config.LINKEDIN_DELAY_S] and config.LINKEDIN_DELAY_S >= 5
+    assert "me@example.org" in session.headers["User-Agent"]
+    rows = {r["uuid"]: r["description"] for r in con.execute("SELECT uuid, description FROM ads")}
+    assert rows["linkedin:1"].startswith("Vi søker en kokk")
+    assert rows["linkedin:2"] == linkedin.LIMITED_INFO
+    # one batch a day: a second run the same day reads nothing
+    assert linkedin.fetch_pages(con, today="2026-12-04") == dict(batch="already done today")
+    assert len(session.calls) == 2
+
+
+def test_linkedin_pages_hard_cap_and_minimum_delay(con, monkeypatch, li_on):
+    monkeypatch.setattr(config, "LINKEDIN_MAX_PAGES_PER_DAY", 500)  # never above 100
+    _li_ads(con, [str(i) for i in range(1, 106)])
+    session = LiSession({})
+    monkeypatch.setattr(linkedin.requests, "Session", lambda: session)
+    stats = linkedin.fetch_pages(con, delay=1, today="2026-12-04")
+    assert len(session.calls) == 100 and stats["skipped"] == 5 and stats["pages_today"] == 100
+    assert set(li_on) == {5}  # a shorter delay is raised to 5 s
+
+
+def test_linkedin_refusal_stops_the_batch(con, monkeypatch, li_on):
+    _li_ads(con, ["1", "2", "3"])
+    session = LiSession({"3": (999, ""), "2": (999, ""), "1": (999, "")})
+    monkeypatch.setattr(linkedin.requests, "Session", lambda: session)
+    stats = linkedin.fetch_pages(con, today="2026-12-04")
+    assert len(session.calls) == 1 and stats["blocked"] == 999 and stats["skipped"] == 2
+
+
+def test_linkedin_pages_need_a_contact_email(con, monkeypatch, li_on):
+    monkeypatch.setattr(config, "LINKEDIN_CONTACT_EMAIL", "")
+    monkeypatch.setattr(config, "FINN_CONTACT_EMAIL", "")
+    _li_ads(con, ["1"])
+    with pytest.raises(RuntimeError, match="LINKEDIN_CONTACT_EMAIL"):
+        linkedin.fetch_pages(con, today="2026-12-04")
+
+
+def test_linkedin_purge(con):
+    add_ad(con, "linkedin:9", source="linkedin", description="Full text")
+    add_ad(con, "nav-9", description="NAV text")
+    assert linkedin.purge(con) == 1
+    rows = {r["uuid"]: r["description"] for r in con.execute("SELECT uuid, description FROM ads")}
+    assert rows == {"linkedin:9": linkedin.LIMITED_INFO, "nav-9": "NAV text"}

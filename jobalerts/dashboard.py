@@ -63,7 +63,7 @@ TAILSCALE = [shutil.which("tailscale") or r"C:\Program Files\Tailscale\tailscale
 SECRET_KEYS = {"TELEGRAM_BOT_TOKEN", "GMAIL_APP_PASSWORD", "NAV_TOKEN", "GEMINI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"}
 PLAIN_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "TELEGRAM_CHAT_ID", "GMAIL_ADDRESS", "GMAIL_FINN_LABEL",
               "TARGET_MUNICIPALITIES", "TARGET_COUNTIES", "AI_PROVIDER", "GEMINI_MODEL",
-              "FINN_FETCH_PAGES", "FINN_CONTACT_EMAIL",
+              "FINN_FETCH_PAGES", "FINN_CONTACT_EMAIL", "LINKEDIN_FETCH_PAGES", "LINKEDIN_CONTACT_EMAIL",
               "NORWEGIAN_REQUIRED", "MESSAGE_MIN_SCORE", "DIGEST_MIN_SCORE",
               "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "GMAIL_LINKEDIN_LABEL", "DASHBOARD_LANGUAGE",
               "FINN_TRASH_READ", "LINKEDIN_TRASH_READ",
@@ -71,7 +71,7 @@ PLAIN_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "TELEGRAM_CHAT_ID", "GMAIL_ADDRESS",
 # Settings of the selected profile (profiles.json) or of its bot, not of .env.
 PROFILE_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "MESSAGE_MIN_SCORE", "DIGEST_MIN_SCORE", "NORWEGIAN_REQUIRED",
                 "GMAIL_FINN_LABEL", "FINN_SUBJECT", "GMAIL_LINKEDIN_LABEL", "TELEGRAM_CHAT_ID", "PROFILE_NAME", "BOT", "BOT_NAME"}
-BOOL_KEYS = {"FINN_FETCH_PAGES", "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "FINN_TRASH_READ", "LINKEDIN_TRASH_READ"}
+BOOL_KEYS = {"FINN_FETCH_PAGES", "LINKEDIN_FETCH_PAGES", "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "FINN_TRASH_READ", "LINKEDIN_TRASH_READ"}
 AREA_GROUPS = {
     "Oslo": ["OSLO"],
     "Akershus": sorted(config.AKERSHUS),
@@ -731,6 +731,12 @@ def save_settings():
         email = updates.get("FINN_CONTACT_EMAIL", env_values().get("FINN_CONTACT_EMAIL", ""))
         if not email:
             raise UserError("Fetching Finn pages needs a contact email (Finn asks for it in the User-Agent)")
+    if updates.get("LINKEDIN_CONTACT_EMAIL") and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", updates["LINKEDIN_CONTACT_EMAIL"]):
+        raise UserError("The LinkedIn contact email looks wrong")
+    if updates.get("LINKEDIN_FETCH_PAGES") == "true":
+        env = env_values()
+        if not (updates.get("LINKEDIN_CONTACT_EMAIL", env.get("LINKEDIN_CONTACT_EMAIL", "")) or env.get("FINN_CONTACT_EMAIL")):
+            raise UserError("Reading LinkedIn pages needs a contact email (sent in the User-Agent)")
     if updates.get("TELEGRAM_CHAT_ID") and not re.fullmatch(r"-?\d+", updates["TELEGRAM_CHAT_ID"]):
         raise UserError("The chat id is a number (use 'Detect' in the Telegram section)")
     for k in SECRET_KEYS:  # empty field = keep the current value; "clear" list = remove it
@@ -1564,6 +1570,16 @@ def feedback():
 def linkedin_test():
     reload_settings()
     return jsonify(ok=True, result=linkedin.check_connection())
+
+
+@app.post("/api/linkedin/purge")
+def linkedin_purge():
+    from . import db
+    con = db.connect()
+    try:
+        return jsonify(ok=True, count=linkedin.purge(con))
+    finally:
+        con.close()
 
 
 @app.post("/api/finn/purge")

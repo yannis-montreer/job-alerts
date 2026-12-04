@@ -123,6 +123,12 @@ def run(collect_only: bool, profile_id: str | None = None) -> int:
         except Exception as e:
             source_errors.append((name, scrub(str(e))))
             logging.error("%s failed:\n%s", name, scrub(traceback.format_exc()))
+    if config.SOURCE_LINKEDIN and config.LINKEDIN_FETCH_PAGES:  # full text before sorting, once a day
+        try:
+            linkedin.fetch_pages(con)
+        except Exception as e:
+            source_errors.append(("LinkedIn pages", scrub(str(e))))
+            logging.error("LinkedIn pages failed:\n%s", scrub(traceback.format_exc()))
 
     # 3-4. Per profile: one AI call to sort its new ads, then send them with its bot.
     #      A profile that fails (missing profile text, bot not set up...) does not stop the others.
