@@ -197,7 +197,7 @@ def test_apify_batch_once_a_day_capped_and_token_in_header(con, apify):
     assert len(calls) == 2  # p3 has no search
     assert [c["body"]["limitPerSource"] for c in calls] == [50, 50]  # 100 a day, shared
     assert all("token" not in c["url"] and c["headers"]["Authorization"] == "Bearer apify_api_test" for c in calls)
-    assert all("f_TPR=r86400" in c["body"]["urls"][0] for c in calls)
+    assert all("f_TPR=r86400" in c["body"]["urls"][0] and c["body"]["autoConvertToAiSearch"] is False for c in calls)
     assert stats["ads_today"] == 100  # extra items ignored
     desc = con.execute("SELECT description FROM ads WHERE uuid='linkedin:5000'").fetchone()[0]
     assert desc.startswith("Full text of ad 0")

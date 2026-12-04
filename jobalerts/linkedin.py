@@ -285,7 +285,9 @@ def apify_search(search_url: str, limit: int, timeout: int = 290) -> list[dict]:
     """One run of the actor on one search URL; its dataset items."""
     r = requests.post(APIFY_URL.format(actor=config.APIFY_ACTOR), timeout=timeout,
                       headers={"Authorization": f"Bearer {config.APIFY_TOKEN}"},  # never in the URL
-                      json={"urls": [search_url], "limitPerSource": limit, "scrapeCompany": False})
+                      json={"urls": [search_url], "limitPerSource": limit, "scrapeCompany": False,
+                            # keep the search as written: the actor would turn filters into extra keywords
+                            "autoConvertToAiSearch": False})
     if r.status_code >= 400:
         raise RuntimeError(f"Apify answered {r.status_code}: {r.text[:200]}")
     items = r.json()
