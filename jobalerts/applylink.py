@@ -86,6 +86,24 @@ def is_middleman(url: str) -> bool:
     return bool(h) and not _on(h, EASY_APPLY) and _on(h, middlemen())
 
 
+def company_link(ad) -> str:
+    """The apply link when it already leads to the employer's site (not an easy-apply platform,
+    not a middleman), else ""."""
+    try:
+        url = ad["application_url"] or ""
+    except (KeyError, IndexError):
+        url = ""
+    h = host(url)
+    return url if h and not _on(h, EASY_APPLY) and not _on(h, middlemen()) else ""
+
+
+def needs_lookup(ad) -> bool:
+    """After a Keep: look for the employer's own page when the link goes through a middleman, or
+    when a LinkedIn ad has no link to the employer's site."""
+    link = apply_link(ad)
+    return is_middleman(link) or (_on(host(link), ("linkedin.com",)) and not company_link(ad))
+
+
 def search_url(ad) -> str:
     """A web search for the job on the employer's site (nothing is fetched by the tool)."""
     q = " ".join(x for x in (ad["employer"] or "", "careers", f'"{ad["title"]}"' if ad["title"] else "") if x)

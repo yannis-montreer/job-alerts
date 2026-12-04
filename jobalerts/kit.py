@@ -125,7 +125,7 @@ def format_kit(ad, kit: dict) -> list[str]:
 def find_direct(ad) -> dict | None:
     """The employer's own page for this job, when the apply link goes through a middleman site.
     A failed lookup never blocks the kit: the original link and a search link are sent instead."""
-    if not applylink.is_middleman(applylink.apply_link(ad)):
+    if not applylink.needs_lookup(ad):
         return None
     try:
         return applylink.find_direct(ad)

@@ -281,6 +281,14 @@ def _description(item: dict) -> str:
     return text
 
 
+def _apply_url(item: dict) -> str | None:
+    """The ad's "Apply" link when it leads off LinkedIn (the employer's site), else None."""
+    url = str(item.get("applyUrl") or "").strip()
+    if not url.startswith(("https://", "http://")) or "linkedin.com" in url.split("/")[2].lower():
+        return None
+    return url[:1000]
+
+
 def apify_search(search_url: str, limit: int, timeout: int = 290) -> list[dict]:
     """One run of the actor on one search URL; its dataset items."""
     r = requests.post(APIFY_URL.format(actor=config.APIFY_ACTOR), timeout=timeout,
@@ -338,14 +346,18 @@ def apify_batch(con, today: str | None = None, profile_list=None, limit: int | N
             if row is None:
                 record = dict(uuid=uuid, date_modified=None, title=str(item.get("title") or "")[:300],
                               employer=str(item.get("companyName") or "")[:200], municipal=location.upper() or None,
-                              url=f"https://www.linkedin.com/jobs/view/{job_id}/", application_url=None,
+                              url=f"https://www.linkedin.com/jobs/view/{job_id}/", application_url=_apply_url(item),
                               description=text or LIMITED_INFO, source="linkedin")
                 if db.insert_ad(con, record):
                     stats["new"] += 1
-            elif text and row["description"] in (None, "", LIMITED_INFO):
-                con.execute("UPDATE ads SET description=? WHERE uuid=?", (text, uuid))
+            else:
+                if text and row["description"] in (None, "", LIMITED_INFO):
+                    con.execute("UPDATE ads SET description=? WHERE uuid=?", (text, uuid))
+                    stats["completed"] += 1
+                if _apply_url(item):
+                    con.execute("UPDATE ads SET application_url=coalesce(application_url, ?) WHERE uuid=?",
+                                (_apply_url(item), uuid))
                 con.commit()
-                stats["completed"] += 1
             db.add_match(con, p.id, uuid)
     stats["ads_today"] = apify_used(con, day)
     log.info("LinkedIn through Apify: %s", stats)

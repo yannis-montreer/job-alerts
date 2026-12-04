@@ -179,7 +179,9 @@ def apify(monkeypatch, con):
         n = json["limitPerSource"]
         items = [dict(id=str(5000 + i), link=f"https://www.linkedin.com/jobs/view/{5000 + i}/", title=f"Brand Manager {i}",
                       companyName="Nordic Goods", location="Oslo, Oslo, Norway", descriptionText=f"Full text of ad {i}. " * 5,
-                      jobPosterName="Some Person") for i in range(n + 3)]  # the actor returns more than asked
+                      jobPosterName="Some Person",
+                      applyUrl=("https://careers.nordicgoods.example/jobs/1" if i == 1 else
+                                f"https://www.linkedin.com/jobs/view/{5000 + i}/apply")) for i in range(n + 3)]  # the actor returns more than asked
         items.append(dict(id="7777", title="Far away", companyName="X", location="Bergen, Vestland, Norway", descriptionText="t"))
         return type("R", (), {"status_code": 201, "text": "", "json": lambda self: items})()
     monkeypatch.setattr(linkedin.requests, "post", post)
@@ -201,6 +203,8 @@ def test_apify_batch_once_a_day_capped_and_token_in_header(con, apify):
     assert stats["ads_today"] == 100  # extra items ignored
     desc = con.execute("SELECT description FROM ads WHERE uuid='linkedin:5000'").fetchone()[0]
     assert desc.startswith("Full text of ad 0")
+    links = dict(con.execute("SELECT uuid, application_url FROM ads WHERE uuid IN ('linkedin:5000', 'linkedin:5001')").fetchall())
+    assert links == {"linkedin:5000": None, "linkedin:5001": "https://careers.nordicgoods.example/jobs/1"}  # only off-LinkedIn links
     assert con.execute("SELECT count(*) FROM ads WHERE uuid='linkedin:7777'").fetchone()[0] == 0  # out of area
     cols = [r[1] for r in con.execute("PRAGMA table_info(ads)")]
     assert not any("Some Person" in str(v) for r in con.execute("SELECT * FROM ads") for v in r)  # no poster names
@@ -280,3 +284,18 @@ def test_linkedin_purge(con):
     assert linkedin.purge(con) == 1
     rows = {r["uuid"]: r["description"] for r in con.execute("SELECT uuid, description FROM ads")}
     assert rows == {"linkedin:9": linkedin.LIMITED_INFO, "nav-9": "NAV text"}
+
+
+def test_linkedin_ads_get_the_company_site_or_a_lookup():
+    from jobalerts import applylink
+    ad = dict(url="https://www.linkedin.com/jobs/view/1/", application_url=None, employer="Pexip", title="AM")
+    assert applylink.company_link(ad) == "" and applylink.needs_lookup(ad)
+    assert "google.com" in telegram.format_offer(dict(ad, municipal="OSLO", score=4, norwegian_required=0,
+                                                       source="linkedin", summary="s", description="Full text"))
+    ad["application_url"] = "https://careers.pexip.example/jobs/am"
+    assert applylink.company_link(ad) == ad["application_url"] and not applylink.needs_lookup(ad)
+    text = telegram.format_offer(dict(ad, municipal="OSLO", score=4, norwegian_required=0, source="linkedin",
+                                      summary="s", description="Full text"))
+    assert "careers.pexip.example" in text and "google.com" not in text
+    finn_ad = dict(url="https://www.finn.no/job/1", application_url=None, employer="X", title="Y")
+    assert not applylink.needs_lookup(finn_ad)  # Finn: easy apply, unchanged
