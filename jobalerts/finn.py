@@ -84,6 +84,7 @@ def fetch_new_ads(con, profile_list=None):
         return [], {}
     stats = dict(emails=0, other_alerts=0, ads=0, out_of_area=0, seen=0, new=0)
     new_ads = []
+    unread = []  # known ads handed to a profile now but never read in full
     for box, group in mail.by_mailbox(profile_list or profiles.all_profiles(), "finn_mailbox").items():
         key = f"finn_last_success:{box}"
         done = []  # emails whose ads are all saved: these may go to the Trash
@@ -103,6 +104,9 @@ def fetch_new_ads(con, profile_list=None):
                     stats["seen"] += 1
                     for p in wanted:
                         db.add_match(con, p.id, uuid)
+                    known = con.execute("SELECT uuid, description FROM ads WHERE uuid=?", (uuid,)).fetchone()
+                    if wanted and known and not has_description(known) and uuid not in unread:
+                        unread.append(uuid)  # e.g. found earlier by a search, from its card only
                     continue
                 if not wanted:
                     stats["out_of_area"] += 1
@@ -121,8 +125,9 @@ def fetch_new_ads(con, profile_list=None):
         db.set_meta(con, key, db.now_iso())
         if config.FINN_TRASH_READ:
             stats["trashed"] = stats.get("trashed", 0) + mail.trash_read(con, box, done, "Finn")
-    if config.FINN_FETCH_PAGES and new_ads:
-        stats["pages"] = fetch_descriptions(con, new_ads)
+    to_read = new_ads + [dict(uuid=u, description=None) for u in unread]
+    if config.FINN_FETCH_PAGES and to_read:
+        stats["pages"] = fetch_descriptions(con, to_read)
     log.info("Finn: %s", stats)
     return new_ads, stats
 

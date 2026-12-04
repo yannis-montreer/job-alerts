@@ -158,3 +158,15 @@ def test_the_early_read_task_is_not_taken_for_an_old_morning_run(monkeypatch):
         '[{"name": "JobAlerts-EmailRead", "args": "-m jobalerts.run --mail-only"}]'))
     from conftest import REAL_LIST_TASKS
     assert [t["kind"] for t in REAL_LIST_TASKS()] == ["email read"]  # never removed as a "full run"
+
+
+def test_a_known_card_only_ad_is_read_in_full_when_an_alert_brings_it(con, gmail, monkeypatch):
+    """Found earlier by a cold-start search (card only), then in an alert email: its page is read."""
+    db.insert_ad(con, dict(uuid="finn:111", date_modified=None, title="T", employer="E", municipal="OSLO",
+                           url="https://www.finn.no/111", application_url=None, description=finn.LIMITED_INFO,
+                           source="finn"))
+    read = []
+    monkeypatch.setattr(config, "FINN_FETCH_PAGES", True)
+    monkeypatch.setattr(finn, "fetch_descriptions", lambda con, ads: read.extend(a["uuid"] for a in ads) or {})
+    finn.fetch_new_ads(con)
+    assert sorted(read) == ["finn:111", "finn:222"]
