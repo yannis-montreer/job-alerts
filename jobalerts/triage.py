@@ -22,7 +22,8 @@ log = logging.getLogger(__name__)
 
 CLAUDE_EXE = Path.home() / ".local" / "bin" / "claude.exe"
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
-MAX_DESC_CHARS = 2500
+MAX_DESC_CHARS = 4000  # per ad: a sorting call often holds dozens of ads
+SHORTENED = "[...] (the rest of this ad is left out here only to keep this list short)"
 MAX_EXAMPLES = 25  # per category (kept / rejected / comments)
 TIMEOUT_S = 600
 NEVER_FETCH_DOMAINS = ("linkedin.com", "www.linkedin.com", "no.linkedin.com", "finn.no", "www.finn.no")
@@ -60,6 +61,7 @@ Rules:
 - norwegian_required = true if the ad explicitly requires or expects Norwegian. Apply what the profile says about Norwegian; if it says nothing, a Norwegian requirement alone does not make the ad irrelevant ({name} decides). false if the ad is in English with no language requirement.
 - reason: one short sentence explaining the verdict.
 - Some ads (from Finn or LinkedIn alert emails) may have NO description, only a note saying so: only title, employer and location are known. Then judge on those without inventing anything, set relevant = true only if the title or employer plausibly matches the targeted roles, set norwegian_required = false (language unknown), and say in the summary that information is limited and the link must be opened.
+- A long description may end with a note that the rest is left out: judge on what is shown and never mention in the summary that the text is cut or incomplete.
 - If an ad requires a higher degree, do not reject it automatically: mention it in the summary.
 - Use {name}'s past decisions as examples of their preferences, without copying them blindly.
 - Return exactly one result per ad, with the given id.
@@ -108,7 +110,9 @@ def build_prompt(con, ads) -> str:
         parts.append(prefs)
     parts += ["# PAST DECISIONS\n" + past_examples(con), "# TODAY'S ADS"]
     for i, ad in enumerate(ads, 1):
-        desc = (ad["description"] or "")[:MAX_DESC_CHARS]
+        desc = ad["description"] or ""
+        if len(desc) > MAX_DESC_CHARS:
+            desc = desc[:MAX_DESC_CHARS] + "\n" + SHORTENED
         parts.append(
             f"## Ad id={i}\nTitle: {ad['title']}\nEmployer: {ad['employer']}\n"
             f"Location: {ad['municipal']}\nDescription:\n{desc}"

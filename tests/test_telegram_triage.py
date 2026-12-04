@@ -137,7 +137,8 @@ def test_build_prompt_and_examples(con, tmp_path, monkeypatch):
     assert "B2B sales, Oslo." in prompt
     assert "- Telemarketer (Acme AS) | reason: call center" in prompt
     assert "## Ad id=1" in prompt
-    assert len(prompt) < 9000  # description truncated to MAX_DESC_CHARS
+    assert "x" * triage.MAX_DESC_CHARS not in prompt  # description truncated to MAX_DESC_CHARS
+    assert triage.SHORTENED in prompt  # and the AI is told so
 
 
 def test_triage_stores_results_and_retries_missing(con, tmp_path, monkeypatch):
