@@ -59,7 +59,7 @@ def test_linkedin_location(raw, clean, kept):
 def test_linkedin_fetch_new_ads(con, monkeypatch):
     monkeypatch.setattr(config, "SOURCE_LINKEDIN", True)
     monkeypatch.setattr(linkedin.mail, "credentials", lambda: ("a@b.c", "pw"))
-    monkeypatch.setattr(linkedin.mail, "alert_texts", lambda sender, box, since: [ALERT])
+    monkeypatch.setattr(linkedin.mail, "alert_messages", lambda sender, box, since: [("Your job alert", ALERT)])
     new, stats = linkedin.fetch_new_ads(con)
     assert stats["new"] == 3 and {a["source"] for a in new} == {"linkedin"}
     row = con.execute("SELECT * FROM ads WHERE uuid='linkedin:4012345678'").fetchone()
@@ -69,7 +69,7 @@ def test_linkedin_fetch_new_ads(con, monkeypatch):
 
 
 def test_linkedin_off_by_default(con, monkeypatch):
-    monkeypatch.setattr(linkedin.mail, "alert_texts", lambda *a: pytest.fail("should not read mail"))
+    monkeypatch.setattr(linkedin.mail, "alert_messages", lambda *a: pytest.fail("should not read mail"))
     assert config.SOURCE_LINKEDIN is False
     assert linkedin.fetch_new_ads(con) == ([], {})
 
@@ -304,3 +304,22 @@ def test_linkedin_ads_get_the_company_site_or_a_lookup():
     assert "google.com" not in text and "finn.no/job/1" in text  # no search link on a Finn alert
     nav_ad = dict(url="https://arbeidsplassen.nav.no/stillinger/stilling/1", application_url=None, employer="X", title="Y")
     assert not applylink.needs_lookup(nav_ad)
+
+
+def test_linkedin_emails_are_split_by_their_subject(con, monkeypatch):
+    """Two profiles read the same inbox; each takes only its own LinkedIn alert, by subject."""
+    from jobalerts import profiles
+    monkeypatch.setattr(config, "SOURCE_LINKEDIN", True)
+    monkeypatch.setattr(linkedin.mail, "credentials", lambda: ("a@b.c", "pw"))
+    data = profiles.load()
+    data["profiles"][0].linkedin_subject = "business  developer"  # case and spaces do not matter
+    data["profiles"].append(profiles.Profile(id="p2", name="Anna", linkedin_subject='"brand Manager"'))
+    profiles.save(data)
+    monkeypatch.setattr(linkedin.mail, "alert_messages", lambda sender, box, since: [
+        ('Your job alert for "business Developer" OR SDR\n in Greater Oslo Region', ALERT),
+        ('Your job alert for "head of data"', ALERT)])
+    _, stats = linkedin.fetch_new_ads(con)
+    owners = {r["profile_id"] for r in con.execute("SELECT * FROM matches")}
+    assert owners == {"p1"} and (stats["emails"], stats["other_alerts"]) == (1, 1)
+    assert profiles.get("p2").wants_linkedin_email('alert for "brand Manager" OR "head Of Brand"')
+    assert profiles.Profile(id="p9").wants_linkedin_email("anything")  # no filter: every alert

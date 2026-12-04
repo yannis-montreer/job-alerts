@@ -63,6 +63,7 @@ class Profile:
     linkedin_label: str = ""
     linkedin_search: str = ""   # its LinkedIn job search URL (the alert's search), read through Apify
     finn_subject: str = ""      # only the Finn alert emails whose subject contains this ("" = all)
+    linkedin_subject: str = ""  # only the LinkedIn alert emails whose subject contains this ("" = all)
     bot: str = DEFAULT_BOT_ID
     copy_bot: str = ""         # another bot that gets a copy of every send, without buttons ("" = none)
     send_time: str = ""         # "HH:MM" the profile's ads are sent every day ("" = not set yet)
@@ -99,6 +100,11 @@ class Profile:
     def wants_finn_email(self, subject: str) -> bool:
         """This profile's Finn alert, by its subject (e.g. "Nye annonser: Job alert Anna")."""
         f = " ".join(self.finn_subject.split()).casefold()
+        return not f or f in " ".join((subject or "").split()).casefold()
+
+    def wants_linkedin_email(self, subject: str) -> bool:
+        """This profile's LinkedIn alert, by its subject (LinkedIn puts the alert's search in it)."""
+        f = " ".join(self.linkedin_subject.split()).casefold()
         return not f or f in " ".join((subject or "").split()).casefold()
 
     @property

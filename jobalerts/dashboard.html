@@ -489,16 +489,18 @@ a { color: var(--accent); }
   </div>
   <div class="card adminonly">
     <h3>Alert emails of this profile</h3>
-    <p class="hint">Which Finn and LinkedIn alert emails belong to this profile. With several profiles, give each one its own Finn alert, with its own name: otherwise every profile reads every Finn alert.</p>
+    <p class="hint">Which Finn and LinkedIn alert emails belong to this profile. With several profiles, give each one its own Finn alert, with its own name, and fill in the text of its LinkedIn alert: otherwise every profile reads every alert.</p>
     <label for="FINN_SUBJECT">Name of this profile's Finn alert <span class="hint">only the emails whose subject contains this text, e.g. "Anna Kitchen / Waiter". Empty = every Finn alert.</span></label>
     <input type="text" id="FINN_SUBJECT" maxlength="120">
+    <label for="LINKEDIN_SUBJECT">Text of this profile's LinkedIn alert <span class="hint">only the emails whose subject contains this text: LinkedIn puts the alert's search words in it, e.g. "brand Manager". Empty = every LinkedIn alert.</span></label>
+    <input type="text" id="LINKEDIN_SUBJECT" maxlength="120">
     <div class="grid2">
       <div><label for="GMAIL_FINN_LABEL">Gmail label of its Finn alerts <span class="hint">optional; empty = INBOX</span></label><input type="text" id="GMAIL_FINN_LABEL"></div>
       <div><label for="GMAIL_LINKEDIN_LABEL">Gmail label of its LinkedIn alerts <span class="hint">optional; empty = INBOX</span></label><input type="text" id="GMAIL_LINKEDIN_LABEL"></div>
     </div>
     <label for="LINKEDIN_SEARCH">Its LinkedIn job search <span class="hint">only with LinkedIn through Apify (Sources page): on linkedin.com, run the search of its alert, then copy the address from the browser (https://www.linkedin.com/jobs/search/?...). Empty = none.</span></label>
     <input type="text" id="LINKEDIN_SEARCH" autocomplete="off">
-    <div class="row"><button class="primary" onclick="saveFields(['FINN_SUBJECT','GMAIL_FINN_LABEL','GMAIL_LINKEDIN_LABEL','LINKEDIN_SEARCH'], 'alertMailMsg')">Save</button></div>
+    <div class="row"><button class="primary" onclick="saveFields(['FINN_SUBJECT','LINKEDIN_SUBJECT','GMAIL_FINN_LABEL','GMAIL_LINKEDIN_LABEL','LINKEDIN_SEARCH'], 'alertMailMsg')">Save</button></div>
     <div class="msg" id="alertMailMsg"></div>
   </div>
   <div class="card">

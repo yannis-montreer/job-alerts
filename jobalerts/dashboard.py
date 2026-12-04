@@ -70,7 +70,7 @@ PLAIN_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "TELEGRAM_CHAT_ID", "GMAIL_ADDRESS",
               "MIDDLEMAN_SITES"}
 # Settings of the selected profile (profiles.json) or of its bot, not of .env.
 PROFILE_KEYS = {"CANDIDATE_NAME", "LANGUAGE", "MESSAGE_MIN_SCORE", "DIGEST_MIN_SCORE", "NORWEGIAN_REQUIRED",
-                "GMAIL_FINN_LABEL", "FINN_SUBJECT", "GMAIL_LINKEDIN_LABEL", "LINKEDIN_SEARCH", "TELEGRAM_CHAT_ID", "PROFILE_NAME", "BOT", "BOT_NAME", "COPY_BOT"}
+                "GMAIL_FINN_LABEL", "FINN_SUBJECT", "GMAIL_LINKEDIN_LABEL", "LINKEDIN_SUBJECT", "LINKEDIN_SEARCH", "TELEGRAM_CHAT_ID", "PROFILE_NAME", "BOT", "BOT_NAME", "COPY_BOT"}
 BOOL_KEYS = {"FINN_FETCH_PAGES", "LINKEDIN_FETCH_PAGES", "LINKEDIN_APIFY", "SOURCE_NAV", "SOURCE_FINN", "SOURCE_LINKEDIN", "FINN_TRASH_READ", "LINKEDIN_TRASH_READ"}
 AREA_GROUPS = {
     "Oslo": ["OSLO"],
@@ -631,7 +631,7 @@ def get_settings():
     values.update(CANDIDATE_NAME=p.candidate, LANGUAGE=p.language, MESSAGE_MIN_SCORE=str(p.message_min),
                   DIGEST_MIN_SCORE=str(p.digest_min), NORWEGIAN_REQUIRED=p.norwegian,
                   GMAIL_FINN_LABEL=p.finn_label, FINN_SUBJECT=p.finn_subject, GMAIL_LINKEDIN_LABEL=p.linkedin_label,
-                  LINKEDIN_SEARCH=p.linkedin_search,
+                  LINKEDIN_SEARCH=p.linkedin_search, LINKEDIN_SUBJECT=p.linkedin_subject,
                   TELEGRAM_CHAT_ID=bot.chat_id if bot else "", PROFILE_NAME=p.name, BOT=p.bot, COPY_BOT=p.copy_bot,
                   BOT_NAME=bot.name if bot else "")
     secrets_set = {k: bool(env.get(k)) for k in SECRET_KEYS}
@@ -798,7 +798,7 @@ def save_profile_settings(changes: dict, token: str | None, area) -> list:
         p.name = name
     fields = dict(CANDIDATE_NAME="candidate", LANGUAGE="language", NORWEGIAN_REQUIRED="norwegian",
                   GMAIL_FINN_LABEL="finn_label", FINN_SUBJECT="finn_subject", GMAIL_LINKEDIN_LABEL="linkedin_label",
-                  LINKEDIN_SEARCH="linkedin_search")
+                  LINKEDIN_SEARCH="linkedin_search", LINKEDIN_SUBJECT="linkedin_subject")
     for key, attr in fields.items():
         if key in changes:
             setattr(p, attr, changes.pop(key))
