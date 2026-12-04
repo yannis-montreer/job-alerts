@@ -14,7 +14,8 @@ no member profile, no login. Only the description is kept, on this computer.
 With LINKEDIN_APIFY=true and APIFY_TOKEN (only if LinkedIn gave YOU written permission to use the
 Apify actor as your processor): once a day, each profile's LinkedIn job search (its alert's search
 URL, restricted to the last 24 hours) is read by the Apify actor curious_coder/linkedin-jobs-scraper,
-at most LINKEDIN_APIFY_MAX_PER_DAY ads a day in all. Only title, company, place, link and
+at most LINKEDIN_APIFY_MAX_PER_DAY ads a day in all, and LINKEDIN_APIFY_MAX_PER_MONTH a month
+(spread over the days left). Only title, company, place, link and
 description are kept (no poster names or profiles). Ads already known from an alert email get
 their description; the others are added. Then the usual sorting.
 
@@ -252,6 +253,20 @@ def apify_used(con, day: str) -> int:
     return int(n) if used_day == day and n.isdigit() else 0
 
 
+def apify_month_used(con, month: str) -> int:
+    used_month, _, n = (db.get_meta(con, "linkedin_apify_month") or "").partition(" ")
+    return int(n) if used_month == month and n.isdigit() else 0
+
+
+def apify_day_cap(con, day: str) -> int:
+    """Today's ads: at most 100, and the month's budget left shared by the days left."""
+    import calendar
+    d = date.fromisoformat(day)
+    days_left = calendar.monthrange(d.year, d.month)[1] - d.day + 1
+    month_left = max(0, config.LINKEDIN_APIFY_MAX_PER_MONTH - apify_month_used(con, day[:7]))
+    return min(config.LINKEDIN_APIFY_MAX_PER_DAY, 100, month_left // days_left)
+
+
 def _job_id(item: dict) -> str:
     m = JOB_RE.search(str(item.get("link") or item.get("url") or ""))
     jid = str(item.get("id") or "").strip()
@@ -288,7 +303,7 @@ def apify_batch(con, today: str | None = None, profile_list=None, limit: int | N
     if not searching:
         return dict(batch="no profile has a LinkedIn search URL")
     db.set_meta(con, "linkedin_apify_batch", day)  # one batch a day, even if this one stops half-way
-    cap = min(config.LINKEDIN_APIFY_MAX_PER_DAY, 100)
+    cap = apify_day_cap(con, day)
     stats = dict(runs=0, ads=0, new=0, completed=0, out_of_area=0, errors=0)
     for i, p in enumerate(searching):
         left = cap - apify_used(con, day)
@@ -306,6 +321,7 @@ def apify_batch(con, today: str | None = None, profile_list=None, limit: int | N
         stats["runs"] += 1
         items = items[:share]  # never more than asked, whatever the actor returns
         db.set_meta(con, "linkedin_apify_day", f"{day} {apify_used(con, day) + len(items)}")
+        db.set_meta(con, "linkedin_apify_month", f"{day[:7]} {apify_month_used(con, day[:7]) + len(items)}")
         for item in items:
             job_id, text = _job_id(item), _description(item)
             if not job_id:

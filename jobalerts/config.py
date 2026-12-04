@@ -71,6 +71,9 @@ LINKEDIN_APIFY = _env_bool("LINKEDIN_APIFY", False)
 APIFY_TOKEN = os.getenv("APIFY_TOKEN", "").strip()
 APIFY_ACTOR = "curious_coder~linkedin-jobs-scraper"
 LINKEDIN_APIFY_MAX_PER_DAY = 100
+# Ads a month through Apify, spread evenly over the days left. 2000 at $2 per 1,000 stays
+# under the $5 of free credit Apify gives each month.
+LINKEDIN_APIFY_MAX_PER_MONTH = max(0, int(os.getenv("LINKEDIN_APIFY_MAX_PER_MONTH", "2000") or 0))
 
 NAV_BASE = "https://pam-stilling-feed.nav.no"
 NAV_TOKEN = os.getenv("NAV_TOKEN", "").strip()

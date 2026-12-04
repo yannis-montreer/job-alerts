@@ -384,7 +384,10 @@ Apify actor "LinkedIn Jobs Scraper" (curious_coder) as your processor:
   day for all profiles together. Only title, company, place, link and description are kept (no
   poster names). Ads already known from an alert email get their full text; the others are added
   to the profile whose search found them, if they are in its area. Then the usual sorting;
-- Apify charges your account (about 1 USD for 1,000 ads at the time of writing).
+- Apify charges your account (from 2 USD for 1,000 ads at the time of writing). To stay within the
+  5 USD of free credit Apify gives each month, the tool reads at most `LINKEDIN_APIFY_MAX_PER_MONTH`
+  ads a month (2000 by default), spread over the days left. Also set a monthly usage limit in
+  Apify's console (Billing → Limits) as a hard stop.
 
 ### 7. Test it by hand
 ```powershell

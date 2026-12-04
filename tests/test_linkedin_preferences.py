@@ -171,6 +171,7 @@ def apify(monkeypatch, con):
     from jobalerts import profiles
     monkeypatch.setattr(config, "LINKEDIN_APIFY", True)
     monkeypatch.setattr(config, "APIFY_TOKEN", "apify_api_test")
+    monkeypatch.setattr(config, "LINKEDIN_APIFY_MAX_PER_MONTH", 100_000)
     calls = []
 
     def post(url, timeout, headers, json):
@@ -211,6 +212,20 @@ def test_apify_batch_respects_a_small_test_limit(con, apify):
     calls, people = apify
     stats = linkedin.apify_batch(con, today="2026-12-05", profile_list=people[:1], limit=5)
     assert calls[0]["body"]["limitPerSource"] == 5 and stats["ads_today"] == 5
+
+
+def test_apify_monthly_budget_spread_over_the_days_left(con, apify, monkeypatch):
+    calls, people = apify
+    monkeypatch.setattr(config, "LINKEDIN_APIFY_MAX_PER_MONTH", 2000)
+    assert linkedin.apify_day_cap(con, "2026-12-01") == 64  # 2000 // 31
+    linkedin.apify_batch(con, today="2026-12-01", profile_list=people[:1])
+    assert calls[0]["body"]["limitPerSource"] == 64
+    assert linkedin.apify_month_used(con, "2026-12") == 64
+    linkedin.db.set_meta(con, "linkedin_apify_month", "2026-12 1990")
+    assert linkedin.apify_day_cap(con, "2026-12-30") == 5  # 10 left for 2 days
+    linkedin.db.set_meta(con, "linkedin_apify_month", "2026-12 2000")
+    assert linkedin.apify_batch(con, today="2026-12-31", profile_list=people[:1])["runs"] == 0  # budget spent
+    assert linkedin.apify_day_cap(con, "2027-01-01") == 64  # a new month starts again
 
 
 def test_linkedin_pages_read_once_a_day_slowly_and_identified(con, monkeypatch, li_on):
