@@ -131,7 +131,7 @@ def find_direct(ad) -> dict | None:
     from . import triage
     prompt = PROMPT.format(title=ad["title"], employer=ad["employer"], place=ad["municipal"] or "",
                            link=apply_link(ad), middlemen=", ".join(middlemen()))
-    r = triage.claude_json(prompt, SCHEMA, web=True, timeout=LOOKUP_TIMEOUT_S)
+    r = triage.claude_json(prompt, SCHEMA, web=True, timeout=LOOKUP_TIMEOUT_S, purpose="company site")
     url = (r.get("url") or "").strip()
     if r.get("found") and acceptable(url):
         log.info("Employer's own page found for %s: %s", ad["title"], host(url))

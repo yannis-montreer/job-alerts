@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import requests
@@ -120,14 +121,18 @@ def build_prompt(con, ads) -> str:
     return "\n\n".join(parts)
 
 
-def call_claude(prompt: str) -> list[dict]:
-    return claude_json(prompt, SCHEMA)["results"]
+def call_claude(prompt: str, purpose: str = "sorting") -> list[dict]:
+    return claude_json(prompt, SCHEMA, purpose=purpose)["results"]
 
 
-def claude_json(prompt: str, schema: dict, pdf=None, web: bool = False, timeout: int | None = None) -> dict:
+def claude_json(prompt: str, schema: dict, pdf=None, web: bool = False, timeout: int | None = None,
+                purpose: str = "other") -> dict:
     """One claude -p call that returns an object matching the JSON schema.
     pdf: a PDF file the AI may look at (read-only Read tool, in a folder holding only that file).
-    web: allow web search and page reading (never linkedin.com or finn.no pages), no file access."""
+    web: allow web search and page reading (never linkedin.com or finn.no pages), no file access.
+    purpose: what the call is for, stored with its token count (usage.py).
+    The computer's own Claude Code setup (MCP servers, plugins, settings) is left out: its tool
+    descriptions alone can add some 200,000 tokens to every call."""
     if not CLAUDE_EXE.exists():
         raise RuntimeError(f"claude.exe not found: {CLAUDE_EXE}")
     cmd = [
@@ -140,6 +145,8 @@ def claude_json(prompt: str, schema: dict, pdf=None, web: bool = False, timeout:
            ",".join(f"WebFetch(domain:{d})" for d in NEVER_FETCH_DOMAINS)] if web and not pdf else []),
         "--no-session-persistence",
         "--disable-slash-commands",
+        "--strict-mcp-config",       # no MCP servers (none given with --mcp-config)
+        "--setting-sources", "",     # no user, project or local settings
     ]
     # No API key: the subscription, through the long-lived token when there is one.
     from . import claude_auth
@@ -153,6 +160,7 @@ def claude_json(prompt: str, schema: dict, pdf=None, web: bool = False, timeout:
         shutil.copyfile(pdf, workdir / "document.pdf")
         prompt = "The document is the file document.pdf in the current folder: read it (all pages) first.\n\n" + prompt
     workdir.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
     proc = subprocess.run(
         cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
         timeout=timeout or TIMEOUT_S, env=env, cwd=str(workdir),
@@ -160,6 +168,8 @@ def claude_json(prompt: str, schema: dict, pdf=None, web: bool = False, timeout:
     if proc.returncode != 0:
         raise RuntimeError(f"claude -p failed (code {proc.returncode}): {(proc.stdout + proc.stderr).strip()[:500]}")
     data = json.loads(proc.stdout)
+    from . import usage
+    usage.record(data, purpose, time.monotonic() - started)
     if data.get("is_error"):
         raise RuntimeError(f"claude -p error: {str(data.get('result'))[:500]}")
     structured = data.get("structured_output")
@@ -245,22 +255,22 @@ def check_gemini() -> dict:
     return dict(model=config.GEMINI_MODEL, name=data.get("displayName") or data.get("name"))
 
 
-def call_ai(prompt: str) -> list[dict]:
+def call_ai(prompt: str, purpose: str = "sorting") -> list[dict]:
     if config.AI_PROVIDER == "gemini":
         return call_gemini(prompt)
     if config.AI_PROVIDER != "claude":
         raise RuntimeError(f"Unknown AI_PROVIDER: {config.AI_PROVIDER} (use claude or gemini)")
-    return call_claude(prompt)
+    return call_claude(prompt, purpose)
 
 
-def ai_json(prompt: str, schema: dict, pdf=None) -> dict:
+def ai_json(prompt: str, schema: dict, pdf=None, purpose: str = "other") -> dict:
     """Any other structured AI call (application kit, CV...), with the configured provider.
     pdf: path of a PDF the AI should look at (layout, photo...)."""
     if config.AI_PROVIDER == "gemini":
         return gemini_json(prompt, schema, pdf=pdf)
     if config.AI_PROVIDER != "claude":
         raise RuntimeError(f"Unknown AI_PROVIDER: {config.AI_PROVIDER} (use claude or gemini)")
-    return claude_json(prompt, schema, pdf=pdf)
+    return claude_json(prompt, schema, pdf=pdf, purpose=purpose)
 
 
 def triage(con) -> int:

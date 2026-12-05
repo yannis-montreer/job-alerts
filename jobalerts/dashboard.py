@@ -1040,7 +1040,7 @@ def profile_draft():
         name=p.candidate or p.name, language=language, example=example[:6000],
         cv=cv_text.read_text(encoding="utf-8")[:12000],
         notes=f"What the admin wants for this profile: {notes}" if notes else ""),
-        {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]})
+        {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}, purpose="profile draft")
     return jsonify(ok=True, text=str(r.get("text", "")).strip() + "\n")
 
 
@@ -1652,6 +1652,16 @@ def _for_viewer(state: dict) -> dict:
         own = set(g.account["profiles"])
         state = dict(state, profiles=[r for r in state["profiles"] if r["id"] in own], catchup=None)
     return state
+
+
+@app.get("/api/ai-usage")
+def ai_usage():
+    from . import usage
+    con = db.connect()
+    try:
+        return jsonify(ok=True, **usage.summary(con))
+    finally:
+        con.close()
 
 
 @app.get("/api/heartbeat")

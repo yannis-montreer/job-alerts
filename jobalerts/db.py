@@ -82,6 +82,16 @@ CREATE TABLE IF NOT EXISTS kits (
     docs_error TEXT,
     PRIMARY KEY (profile_id, uuid)
 );
+CREATE TABLE IF NOT EXISTS ai_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    profile_id TEXT,
+    purpose TEXT,
+    model TEXT,
+    input_tokens INTEGER, cache_write INTEGER, cache_read INTEGER, output_tokens INTEGER,
+    cost_usd REAL,
+    seconds REAL
+);
 """
 
 

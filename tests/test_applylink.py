@@ -61,7 +61,7 @@ def test_web_lookup_never_opens_linkedin_or_finn(monkeypatch, tmp_path):
 
 def test_kit_uses_the_employers_page_when_found(con, sent, monkeypatch):
     prompts, lookups = [], []
-    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema: prompts.append(prompt) or dict(KIT))
+    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, **k: prompts.append(prompt) or dict(KIT))
     monkeypatch.setattr(applylink, "find_direct", lambda ad: lookups.append(ad["uuid"]) or
                         dict(url="https://acme.no/careers/ae", page_title="Account Executive", note="ok"))
     add_ad(con, "hub", application_url="https://thehub.io/jobs/1")
@@ -78,7 +78,7 @@ def test_kit_uses_the_employers_page_when_found(con, sent, monkeypatch):
 
 
 def test_failed_lookup_never_blocks_the_kit(con, sent, monkeypatch):
-    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema: dict(KIT))
+    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, **k: dict(KIT))
 
     def down(ad):
         raise RuntimeError("timeout")

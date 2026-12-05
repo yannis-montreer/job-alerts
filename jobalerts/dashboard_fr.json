@@ -787,5 +787,19 @@
   "LinkedIn alert": "Alerte LinkedIn",
   "No alert text: this profile reads every LinkedIn alert email": "Pas de texte d'alerte : ce profil lit tous les e-mails d'alerte LinkedIn",
   "No alert text: reads no LinkedIn alert (other profiles have one)": "Pas de texte d'alerte : ne lit aucune alerte LinkedIn (d'autres profils en ont une)",
-  "Every LinkedIn alert (only profile)": "Toutes les alertes LinkedIn (seul profil)"
+  "Every LinkedIn alert (only profile)": "Toutes les alertes LinkedIn (seul profil)",
+  "Usage per profile (last 7 days)": "Consommation par profil (7 derniers jours)",
+  "Tokens of each Claude call, counted since this page exists. \"API value\" is what the same calls would cost with an API key: nothing is billed on a Pro or Max subscription, but it shows which profile and which kind of call weighs most on the usage limits.": "Tokens de chaque appel à Claude, comptés depuis l'ajout de cette page. « Valeur API » est ce que coûteraient les mêmes appels avec une clé API : rien n'est facturé avec un abonnement Pro ou Max, mais cela montre quel profil et quel type d'appel pèsent le plus sur les limites d'utilisation.",
+  "No AI call counted yet: the next run will show here.": "Aucun appel à l'IA compté pour l'instant : le prochain lancement s'affichera ici.",
+  "Tokens in": "Tokens envoyés",
+  "Tokens out": "Tokens reçus",
+  "Calls": "Appels",
+  "API value": "Valeur API",
+  "Per kind of call": "Par type d'appel",
+  "Kind": "Type",
+  "Sorting": "Tri",
+  "Application kit": "Dossier de candidature",
+  "Company site lookup": "Recherche du site de l'employeur",
+  "Profile draft": "Brouillon de profil",
+  "Other": "Autre"
 }

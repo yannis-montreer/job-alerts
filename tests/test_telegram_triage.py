@@ -177,7 +177,7 @@ def _gemini_answer(text):
 
 
 def test_call_ai_dispatches_on_provider(monkeypatch):
-    monkeypatch.setattr(triage, "call_claude", lambda p: "claude")
+    monkeypatch.setattr(triage, "call_claude", lambda p, *a: "claude")
     monkeypatch.setattr(triage, "call_gemini", lambda p: "gemini")
     monkeypatch.setattr(config, "AI_PROVIDER", "gemini")
     assert triage.call_ai("x") == "gemini"

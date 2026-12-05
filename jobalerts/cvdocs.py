@@ -217,7 +217,7 @@ def build_facts(profile=None) -> dict:
     prompt = FACTS_PROMPT.format(text=text[:20000])
     if pdf:
         prompt += "\n\nThe extracted text above may be out of order: follow the order and grouping of the PDF itself."
-    facts = triage.ai_json(prompt, CV_SCHEMA, pdf=pdf)
+    facts = triage.ai_json(prompt, CV_SCHEMA, pdf=pdf, purpose="cv")
     (dest / "cv_base.json").write_text(json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8")
     return facts
 
@@ -249,7 +249,7 @@ def build_template(profile=None) -> None:
     src = original(profile)
     if src is None or src.suffix.lower() != ".pdf":
         raise ValueError("The layout can only be copied from a PDF CV (with a Word file, the default layout is used)")
-    out = triage.ai_json(TEMPLATE_PROMPT.format(rules=TEMPLATE_RULES), TEMPLATE_SCHEMA, pdf=src)
+    out = triage.ai_json(TEMPLATE_PROMPT.format(rules=TEMPLATE_RULES), TEMPLATE_SCHEMA, pdf=src, purpose="cv")
     cv_html, letter_html = sanitize(out["cv_html"]), sanitize(out["letter_html"])
     sample = base(profile) or SAMPLE_CV
     render(cv_html, cv=sample, photo="")  # must render: Jinja errors are caught here, not at the next Keep
@@ -292,7 +292,7 @@ def tailor(ad, profile=None) -> dict:
     return triage.ai_json(TAILOR_PROMPT.format(
         name=p.candidate_name, base=json.dumps(b, ensure_ascii=False, indent=1),
         title=ad["title"] or "", employer=ad["employer"] or "", place=ad["municipal"] or "",
-        description=(ad["description"] or "")[:6000]), CV_SCHEMA)
+        description=(ad["description"] or "")[:6000]), CV_SCHEMA, purpose="cv")
 
 
 # ---------- rendering ----------

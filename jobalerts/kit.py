@@ -160,7 +160,7 @@ def send_kits(con) -> int:
                 kit = json.loads(row["content"])
             else:
                 direct = find_direct(ad)
-                kit = triage.ai_json(build_prompt(ad, (direct or {}).get("url", "")), KIT_SCHEMA)
+                kit = triage.ai_json(build_prompt(ad, (direct or {}).get("url", "")), KIT_SCHEMA, purpose="kit")
                 if direct is not None:
                     kit["direct"] = direct
             con.execute("UPDATE kits SET content=?, error=NULL WHERE profile_id=? AND uuid=?",

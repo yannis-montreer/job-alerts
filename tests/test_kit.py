@@ -40,7 +40,7 @@ def test_only_the_latest_keep_gets_a_kit(con):
 
 def test_kit_is_sent_once_as_reply(con, sent, monkeypatch):
     prompts = []
-    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema: prompts.append(prompt) or KIT)
+    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, **k: prompts.append(prompt) or KIT)
     add_ad(con, "a", application_url="https://acme.no/apply")
     con.execute("INSERT INTO messages(bot_id, message_id, profile_id, uuid, sent_at) VALUES('b1', 7, 'p1', 'a', 'x')")
     decide(con, "a", "keep", 1)
@@ -54,7 +54,7 @@ def test_kit_is_sent_once_as_reply(con, sent, monkeypatch):
 
 
 def test_kit_retries_then_reports(con, sent, monkeypatch):
-    def boom(prompt, schema):
+    def boom(prompt, schema, **k):
         raise RuntimeError("AI down")
     monkeypatch.setattr(triage, "ai_json", boom)
     add_ad(con, "a")
@@ -67,7 +67,7 @@ def test_kit_retries_then_reports(con, sent, monkeypatch):
 
 def test_telegram_failure_keeps_the_ai_answer(con, sent, monkeypatch):
     answers = []
-    monkeypatch.setattr(triage, "ai_json", lambda p, s: answers.append(1) or KIT)
+    monkeypatch.setattr(triage, "ai_json", lambda p, s, **k: answers.append(1) or KIT)
     add_ad(con, "a")
     decide(con, "a", "keep", 1)
 

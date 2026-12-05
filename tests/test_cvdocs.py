@@ -42,7 +42,7 @@ def test_word_upload_is_read_and_kept_per_profile():
 def test_facts_are_stored_and_make_the_profile_ready(monkeypatch):
     cvdocs.save_upload("cv.docx", docx_bytes("Alex Example, sales. " * 20))
     seen = {}
-    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, pdf=None: seen.update(pdf=pdf, prompt=prompt) or FACTS)
+    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, pdf=None, **k: seen.update(pdf=pdf, prompt=prompt) or FACTS)
     assert not cvdocs.ready()
     cvdocs.build_facts()
     assert cvdocs.ready() and cvdocs.base()["name"] == "Alex Example"
@@ -88,7 +88,7 @@ def kept(con, tmp_path, monkeypatch):
     con.execute("INSERT INTO messages(bot_id, message_id, profile_id, uuid, sent_at) VALUES('b1', 7, 'p1', 'a', 'x')")
     con.execute("INSERT INTO decisions(profile_id, uuid, decision, decided_at, telegram_update_id) VALUES('p1','a','keep','x',1)")
     con.commit()
-    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, pdf=None: {
+    monkeypatch.setattr(triage, "ai_json", lambda prompt, schema, pdf=None, **k: {
         "deadline": "", "contact": "", "how_to_apply": "Form.", "requirements": [], "gaps": [],
         "talking_points": [], "cover_letter": "Dear team,\n\nI apply.\n\nAlex"})
     calls = []

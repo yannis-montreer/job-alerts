@@ -641,6 +641,11 @@ a { color: var(--accent); }
     <div class="msg" id="claudeTokenMsg"></div>
     <p class="hint" style="margin-top:12px">Telegram warns the admin 7, 3 and 1 day(s) before the login or the token expires, and right away if a run fails because Claude is logged out.</p>
   </div>
+  <div class="card" id="usageCard">
+    <h3>Usage per profile (last 7 days)</h3>
+    <p class="hint">Tokens of each Claude call, counted since this page exists. "API value" is what the same calls would cost with an API key: nothing is billed on a Pro or Max subscription, but it shows which profile and which kind of call weighs most on the usage limits.</p>
+    <div id="usageTables"><p class="hint">Loading…</p></div>
+  </div>
 </section>
 
 <section id="sources">
@@ -1327,6 +1332,7 @@ function show() {
   document.querySelectorAll(".tabbar a").forEach(a => a.classList.toggle("active", a.dataset.tabs.split(" ").includes(id)));
   setCrumb(id);
   if (id === "overview" || id === "ai") refreshStatus();
+  if (id === "ai" && !IS_USER) loadUsage();
   if (id === "overview" && !IS_USER) loadOverview();
   if (id === "schedule" || id === "tasks") loadSchedule();
   if (id === "newprofile" && !IS_USER) wzRender();
@@ -1762,6 +1768,23 @@ async function removeClaudeToken() {
   if (!confirm(tr("Remove the yearly token? Claude then uses the browser login again."))) return;
   try { await api("/api/settings", { clear: ["CLAUDE_CODE_OAUTH_TOKEN"] }); await loadSettings(); await refreshStatus(); msg("claudeTokenMsg", "ok", tr("Token removed.")); }
   catch (e) { msg("claudeTokenMsg", "bad", e.message); }
+}
+const PURPOSE_NAMES = { "sorting": "Sorting", "kit": "Application kit", "company site": "Company site lookup",
+  "cv": "CV", "profile draft": "Profile draft", "other": "Other" };
+async function loadUsage() {
+  let d;
+  try { d = await api("/api/ai-usage"); } catch (e) { $("usageTables").innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
+  if (!d.by_day.length) { $("usageTables").innerHTML = `<p class="hint">${tr("No AI call counted yet: the next run will show here.")}</p>`; return; }
+  const n = x => Number(x || 0).toLocaleString(UI === "fr" ? "fr-FR" : "en-US");
+  const usd = x => "$" + Number(x || 0).toFixed(2);
+  const head = `<th>${tr("Tokens in")}</th><th>${tr("Tokens out")}</th><th>${tr("Calls")}</th><th>${tr("API value")}</th>`;
+  const cells = r => `<td>${n(r.tokens_in)}</td><td>${n(r.tokens_out)}</td><td>${n(r.calls)}</td><td>${usd(r.cost)}</td>`;
+  $("usageTables").innerHTML =
+    `<table><tr><th>${tr("Day")}</th><th>${tr("Profile")}</th>${head}</tr>` +
+    d.by_day.map(r => `<tr><td>${esc(r.day)}</td><td>${esc(r.profile)}</td>${cells(r)}</tr>`).join("") + `</table>` +
+    `<h3 style="margin-top:18px">${tr("Per kind of call")}</h3>` +
+    `<table><tr><th>${tr("Profile")}</th><th>${tr("Kind")}</th>${head}</tr>` +
+    d.by_purpose.map(r => `<tr><td>${esc(r.profile)}</td><td>${esc(tr(PURPOSE_NAMES[r.purpose] || r.purpose))}</td>${cells(r)}</tr>`).join("") + `</table>`;
 }
 async function claudeLogin() {
   try { await api("/api/claude/login", {}); toast(tr("A PowerShell window opened: follow it, then click Refresh.")); }
